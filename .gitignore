@@ -25,3 +25,14 @@ doc/api/
 
 .flutter-plugins
 .flutter-plugins-dependencies
+
+# Build files
+.gradle/
+
+# IntelliJ related
+.idea/
+
+# Config
+src/main/resources/*.yml
+out/production/resources/*.yml
+out/production/resources/*.properties
