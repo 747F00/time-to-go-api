@@ -36,3 +36,6 @@ doc/api/
 src/main/resources/*.yml
 out/production/resources/*.yml
 out/production/resources/*.properties
+
+# ktlint
+ktlint
