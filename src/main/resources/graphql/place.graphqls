@@ -1,0 +1,11 @@
+input PlaceInput{
+    id : String
+    name : String
+    address : String
+}
+
+type Place {
+    id : String
+    name : String
+    address : String
+}
