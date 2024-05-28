@@ -32,9 +32,6 @@ class PlaceService
             var urlString = placeUrl.placeName.replace("{placeName}", placeName)
 
             val completeUrl = if (!searchCoord.isNullOrBlank()) "$urlString$searchCoord&boundary=" else urlString + "&boundary="
-
-            println("Generated URL: $completeUrl")
-
             val response =
                 URL(completeUrl.toString()).openConnection().apply {
                     setRequestProperty("User-Agent", userAgentString)
