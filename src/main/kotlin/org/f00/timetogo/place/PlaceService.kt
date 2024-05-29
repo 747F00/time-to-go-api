@@ -11,6 +11,10 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
+const val USER_AGENT: String =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+
 @Service
 class PlaceService
     @Autowired
@@ -18,10 +22,6 @@ class PlaceService
         private val placeUrl: PlaceUrlProperties,
         private val arrivalTime: ArrivalTimeProperties,
     ) {
-        private val userAgentString: String =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
-
         fun getPlace(
             placeName: String,
             long: String?,
@@ -34,7 +34,7 @@ class PlaceService
             val completeUrl = if (!searchCoord.isNullOrBlank()) "$urlString$searchCoord&boundary=" else urlString + "&boundary="
             val response =
                 URL(completeUrl.toString()).openConnection().apply {
-                    setRequestProperty("User-Agent", userAgentString)
+                    setRequestProperty("User-Agent", USER_AGENT)
                 }.getInputStream().bufferedReader().readText()
             val json = JsonParser.parseString(response).asJsonObject
             println(json.toString())
@@ -70,10 +70,9 @@ class PlaceService
                 urlString.replace("{encodedStartPlace}", encodedStartPlace).replace("{encodedEndPlace}", encodedEndPlace)
                     .replace("departureTimeFormatted", departureTimeFormatted)
 
-            println("Generated URL: $completeUrl")
             val response =
                 URL(completeUrl.toString()).openConnection().apply {
-                    setRequestProperty("User-Agent", userAgentString)
+                    setRequestProperty("User-Agent", USER_AGENT)
                 }.getInputStream().bufferedReader().readText()
             val arrivalTime = response.split("\"arrivalTime\":")[1].split(",")[0].replace("\"", "")
             return LocalDateTime.parse(arrivalTime, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
@@ -117,14 +116,11 @@ class PlaceService
 
             val completeUrl = if (!searchCoord.isNullOrBlank()) "$urlString$searchCoord&boundary=" else urlString + "&boundary="
 
-            println("Generated URL: $completeUrl")
-
             val response =
                 URL(completeUrl.toString()).openConnection().apply {
-                    setRequestProperty("User-Agent", userAgentString)
+                    setRequestProperty("User-Agent", USER_AGENT)
                 }.getInputStream().bufferedReader().readText()
 
-            println(response.toString())
             val json = JsonParser.parseString(response).asJsonObject
             val places = json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list")
             println(places.toString())
