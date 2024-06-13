@@ -3,12 +3,14 @@ run-name: Build and Deploy ${{ github.ref_name }} by ${{ github.actor }}
 
 on:
   pull_request:
-    types:
-      - closed
+    # types:
+    #   - closed
+    branches:
+      - develop
 
 jobs:
   build-and-push:
-    if: github.event.pull_request.merged == true
+    # if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,6 +35,7 @@ jobs:
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}:${{ github.sha }}, ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}:latest
 
   ssh-connection:
+    needs: build-and-push
     runs-on: ubuntu-latest
     steps:
       - name: Setup SSH Key
