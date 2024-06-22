@@ -20,7 +20,7 @@ class PlaceService
         private val pubtransService: PubtransService,
         private val bikeService: BikeService,
     ) {
-        fun getPubtransArrivalTime(
+        fun getArrivalTime(
             startPlace: Place,
             endPlace: Place,
             departureTime: LocalDateTime,
@@ -61,8 +61,8 @@ class PlaceService
         }
 
         fun getDepartureTime(
-            startPubtransPlace: Place,
-            endPubtransPlace: Place,
+            startPlace: Place,
+            endPlace: Place,
             targetArrivalTime: LocalDateTime,
             trans: String,
         ): LocalDateTime {
@@ -72,7 +72,7 @@ class PlaceService
             when (trans) {
                 "pubtrans" -> {
                     while (true) {
-                        val estimatedArrivalTime = getPubtransArrivalTime(startPubtransPlace, endPubtransPlace, departureTime, trans)
+                        val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
                         val delta =
                             when (estimatedArrivalTime) {
                                 is ArrivalTimeResult.PubtransArrivalTime -> {
@@ -97,7 +97,7 @@ class PlaceService
                 }
 
                 "bike" -> {
-                    val estimatedArrivalTime = getPubtransArrivalTime(startPubtransPlace, endPubtransPlace, departureTime, trans)
+                    val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
                     val delta =
                         when (estimatedArrivalTime) {
                             is ArrivalTimeResult.BikeArrivalTime -> {
