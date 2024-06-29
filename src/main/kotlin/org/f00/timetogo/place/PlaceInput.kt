@@ -6,9 +6,4 @@ data class PlaceInput(
     val id: String,
     val name: String,
     val address: String,
-) {
-    @Override
-    override fun toString(): String {
-        return "$latitude,$longitude,placeId=$id,name=$name"
-    }
-}
+)

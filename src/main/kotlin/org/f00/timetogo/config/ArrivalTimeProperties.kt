@@ -7,4 +7,5 @@ import org.springframework.context.annotation.Configuration
 @ConfigurationProperties(prefix = "app.naver.url.arrival-time")
 class ArrivalTimeProperties {
     lateinit var pubtrans: String
+    lateinit var bike: String
 }
