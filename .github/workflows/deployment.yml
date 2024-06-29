@@ -42,6 +42,12 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ${{ vars.SSH_PRIVATE_KEY_FILE }}
           chmod 600 ${{ vars.SSH_PRIVATE_KEY_FILE }}
           ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Create Config file and Transfer
+        run: |
+          echo "${{ secrets.APPLICATION }}" > ./application.yml
+          scp -i ${{ vars.SSH_PRIVATE_KEY_FILE }} ./application.yml ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/docker/time-to-go/application.yml
+
       - name: Execute SSH Commmand
         run: |
           ssh -o BatchMode=yes -i ${{ vars.SSH_PRIVATE_KEY_FILE }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} '${{ secrets.SSH_COMMAND }}'
