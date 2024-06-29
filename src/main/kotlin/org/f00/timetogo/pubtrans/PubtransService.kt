@@ -3,6 +3,7 @@ package org.f00.timetogo.pubtrans
 import com.google.gson.JsonParser
 import org.f00.timetogo.config.ArrivalTimeProperties
 import org.f00.timetogo.config.PlaceUrlProperties
+import org.f00.timetogo.place.Place
 import org.f00.timetogo.place.USER_AGENT
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -22,7 +23,7 @@ class PubtransService
             placeName: String,
             long: String?,
             lat: String?,
-        ): PubtransPlace {
+        ): Place {
             val placeName = URLEncoder.encode(placeName, "UTF-8")
             val searchCoord = if (!long.isNullOrBlank() && !lat.isNullOrBlank() && long != "null" && lat != "null") "$long%3B$lat" else ""
             var urlString = placeUrl.placeName.replace("{placeName}", placeName)
@@ -34,7 +35,7 @@ class PubtransService
                 }.getInputStream().bufferedReader().readText()
             val json = JsonParser.parseString(response).asJsonObject
             val place = json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list")[0].asJsonObject
-            return PubtransPlace(
+            return Place(
                 place["x"].asDouble,
                 place["y"].asDouble,
                 place["id"].asString,
@@ -47,7 +48,7 @@ class PubtransService
             placeName: String,
             long: String?,
             lat: String?,
-        ): List<PubtransPlace> {
+        ): List<Place> {
             val placeName = URLEncoder.encode(placeName, "UTF-8")
             val searchCoord = if (!long.isNullOrBlank() && !lat.isNullOrBlank() && long != "null" && lat != "null") "$long%3B$lat" else ""
             var urlString = placeUrl.placeName.replace("{placeName}", placeName)
@@ -61,7 +62,7 @@ class PubtransService
             val places =
                 json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list").map {
                     val place = it.asJsonObject
-                    PubtransPlace(
+                    Place(
                         place["x"].asDouble,
                         place["y"].asDouble,
                         place["id"].asString,
@@ -73,14 +74,14 @@ class PubtransService
         }
 
         fun getPubtransArrivalTime(
-            encodedStartPlace: String,
-            encodedEndPlace: String,
-            departureTime: String,
+            startPlace: Place,
+            endPlace: Place,
+            departureTime: LocalDateTime,
         ): LocalDateTime {
             val urlString = arrivalTime.pubtrans
             val completeUrl =
-                urlString.replace("{encodedStartPlace}", encodedStartPlace).replace("{encodedEndPlace}", encodedEndPlace)
-                    .replace("departureTimeFormatted", departureTime)
+                urlString.replace("{encodedStartPlace}", startPlace.toUtfString()).replace("{encodedEndPlace}", endPlace.toUtfString())
+                    .replace("departureTimeFormatted", departureTime.toString())
             val response =
                 URL(completeUrl.toString()).openConnection().apply {
                     setRequestProperty("User-Agent", USER_AGENT)

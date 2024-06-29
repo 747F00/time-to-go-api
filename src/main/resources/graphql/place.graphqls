@@ -1,21 +1,8 @@
-interface Place {
+type Place {
     id: String
     name: String
     address: String
 }
-
-type PubtransPlace implements Place {
-    id: String
-    name: String
-    address: String
-}
-
-type BikePlace implements Place {
-    id: String
-    name: String
-    address: String
-}
-
 input PlaceInput {
     id: String
     name: String

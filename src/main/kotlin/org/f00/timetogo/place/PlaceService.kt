@@ -4,9 +4,7 @@ import org.f00.timetogo.bike.BikeService
 import org.f00.timetogo.pubtrans.PubtransService
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
-import java.net.URLEncoder
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 const val USER_AGENT: String =
@@ -26,7 +24,6 @@ class PlaceService
             departureTime: LocalDateTime,
             trans: String,
         ): ArrivalTimeResult {
-            val departureTimeFormatted = departureTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             when (trans) {
                 "pubtrans" -> {
                     val startPlace =
@@ -36,10 +33,7 @@ class PlaceService
                             startPlace.longitude.toString(),
                         )
                     val endPlace = pubtransService.getPlace(endPlace.name, endPlace.latitude.toString(), endPlace.longitude.toString())
-
-                    val encodedStartPlace = URLEncoder.encode(startPlace.toString(), "UTF-8")
-                    val encodedEndPlace = URLEncoder.encode(endPlace.toString(), "UTF-8")
-                    val arrivalTime = pubtransService.getPubtransArrivalTime(encodedStartPlace, encodedEndPlace, departureTimeFormatted)
+                    val arrivalTime = pubtransService.getPubtransArrivalTime(startPlace, endPlace, departureTime)
                     return ArrivalTimeResult.PubtransArrivalTime(arrivalTime)
                 }
                 "bike" -> {
@@ -49,11 +43,13 @@ class PlaceService
                             startPlace.latitude.toString(),
                             startPlace.longitude.toString(),
                         )
-                    val endPlace = bikeService.getPlace(endPlace.name, endPlace.latitude.toString(), endPlace.longitude.toString())
-
-                    val encodedStartPlace = URLEncoder.encode(URLEncoder.encode(startPlace.toString(), "UTF-8"), "UTF-8")
-                    val encodedEndPlace = URLEncoder.encode(URLEncoder.encode(endPlace.toString(), "UTF-8"), "UTF-8")
-                    val duration = bikeService.getBikeArrivalTime(encodedStartPlace, encodedEndPlace)
+                    val endPlace =
+                        bikeService.getPlace(
+                            endPlace.name,
+                            endPlace.latitude.toString(),
+                            endPlace.longitude.toString(),
+                        )
+                    val duration = bikeService.getBikeArrivalTime(startPlace, endPlace)
                     return ArrivalTimeResult.BikeArrivalTime(duration)
                 }
                 else -> throw IllegalArgumentException("Invalid transportation type")
@@ -98,16 +94,15 @@ class PlaceService
 
                 "bike" -> {
                     val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
-                    val delta =
-                        when (estimatedArrivalTime) {
-                            is ArrivalTimeResult.BikeArrivalTime -> {
-                                return targetArrivalTime.minusSeconds(estimatedArrivalTime.duration)
-                            }
-
-                            is ArrivalTimeResult.PubtransArrivalTime -> {
-                                0L
-                            }
+                    when (estimatedArrivalTime) {
+                        is ArrivalTimeResult.BikeArrivalTime -> {
+                            return targetArrivalTime.minusSeconds(estimatedArrivalTime.duration)
                         }
+
+                        is ArrivalTimeResult.PubtransArrivalTime -> {
+                            0L
+                        }
+                    }
                 }
 
                 else -> throw IllegalArgumentException("Invalid transportation type")

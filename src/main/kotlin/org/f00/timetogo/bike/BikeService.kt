@@ -3,6 +3,7 @@ package org.f00.timetogo.bike
 import com.google.gson.JsonParser
 import org.f00.timetogo.config.ArrivalTimeProperties
 import org.f00.timetogo.config.PlaceUrlProperties
+import org.f00.timetogo.place.Place
 import org.f00.timetogo.place.USER_AGENT
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -20,7 +21,7 @@ class BikeService
             placeName: String,
             long: String?,
             lat: String?,
-        ): BikePlace {
+        ): Place {
             val placeName = URLEncoder.encode(placeName, "UTF-8")
             val searchCoord = if (!long.isNullOrBlank() && !lat.isNullOrBlank() && long != "null" && lat != "null") "$long%3B$lat" else ""
             var urlString = placeUrl.placeName.replace("{placeName}", placeName)
@@ -32,7 +33,7 @@ class BikeService
                 }.getInputStream().bufferedReader().readText()
             val json = JsonParser.parseString(response).asJsonObject
             val place = json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list")[0].asJsonObject
-            return BikePlace(
+            return Place(
                 place["x"].asDouble,
                 place["y"].asDouble,
                 place["id"].asString,
@@ -45,7 +46,7 @@ class BikeService
             placeName: String,
             long: String?,
             lat: String?,
-        ): List<BikePlace> {
+        ): List<Place> {
             val placeName = URLEncoder.encode(placeName, "UTF-8")
             val searchCoord = if (!long.isNullOrBlank() && !lat.isNullOrBlank() && long != "null" && lat != "null") "$long%3B$lat" else ""
             var urlString = placeUrl.placeName.replace("{placeName}", placeName)
@@ -59,7 +60,7 @@ class BikeService
             val places = json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list")
             return places.map {
                 val place = it.asJsonObject
-                BikePlace(
+                Place(
                     place["x"].asDouble,
                     place["y"].asDouble,
                     place["id"].asString,
@@ -70,12 +71,12 @@ class BikeService
         }
 
         fun getBikeArrivalTime(
-            encodedStartPlace: String,
-            encodedEndPlace: String,
+            startPlace: Place,
+            endPlace: Place,
         ): Long {
             val urlString = arrivalTime.bike
             val completeUrl =
-                urlString.replace("{encodedStartPlace}", encodedStartPlace).replace("{encodedEndPlace}", encodedEndPlace)
+                urlString.replace("{encodedStartPlace}", startPlace.toUtfString()).replace("{encodedEndPlace}", endPlace.toUtfString())
             val response =
                 URL(completeUrl.toString()).openConnection().apply {
                     setRequestProperty("User-Agent", USER_AGENT)

@@ -32,14 +32,14 @@ class PlaceResolver(
     ): LocalDateTime {
         return when (trans) {
             "pubtrans" -> {
-                val startPlace = placeConverter.convertToPubtransPlace(departure)
-                val endPlace = placeConverter.convertToPubtransPlace(arrival)
+                val startPlace = placeConverter.toPlace(departure)
+                val endPlace = placeConverter.toPlace(arrival)
                 placeService.getDepartureTime(startPlace, endPlace, arrivalTime, trans)
             }
 
             "bike" -> {
-                val startPlace = placeConverter.convertToBikePlace(departure)
-                val endPlace = placeConverter.convertToBikePlace(arrival)
+                val startPlace = placeConverter.toPlace(departure)
+                val endPlace = placeConverter.toPlace(arrival)
                 placeService.getDepartureTime(startPlace, endPlace, arrivalTime, trans)
             }
 
