@@ -64,7 +64,7 @@ jobs:
 
       - name: Create Config file and Transfer
         run: |
-          echo "${{ secrets.APPLICATION }}" > ./application.yml
+          echo '${{ secrets.APPLICATION }}' > ./application.yml
           scp -i ${{ vars.SSH_PRIVATE_KEY_FILE }} ./application.yml ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/docker/time-to-go/application.yml
 
       - name: Execute SSH Commmand
