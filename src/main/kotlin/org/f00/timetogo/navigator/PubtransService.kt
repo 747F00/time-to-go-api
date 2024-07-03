@@ -1,7 +1,6 @@
-package org.f00.timetogo.pubtrans
+package org.f00.timetogo.navigator
 
 import org.f00.timetogo.config.ArrivalTimeProperties
-import org.f00.timetogo.place.MapService
 import org.f00.timetogo.place.Place
 import org.f00.timetogo.place.USER_AGENT
 import org.springframework.beans.factory.annotation.Autowired
