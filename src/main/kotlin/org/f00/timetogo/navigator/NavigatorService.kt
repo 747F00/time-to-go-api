@@ -1,5 +1,6 @@
 package org.f00.timetogo.navigator
 
+import org.f00.timetogo.exception.CustomException
 import org.f00.timetogo.place.Place
 import org.f00.timetogo.place.PlaceService
 import org.springframework.beans.factory.annotation.Autowired
@@ -20,10 +21,10 @@ class NavigatorService
             startPlace: Place,
             endPlace: Place,
             departureTime: LocalDateTime,
-            trans: Trans,
+            transportation: Transportation,
         ): ArrivalTimeResult {
-            when (trans) {
-                Trans.PUBTRANS -> {
+            when (transportation) {
+                Transportation.PUBTRANS -> {
                     val startPlace =
                         placeService.getPlace(
                             startPlace.name,
@@ -35,7 +36,7 @@ class NavigatorService
                     return ArrivalTimeResult.PubtransArrivalTime(arrivalTime)
                 }
 
-                Trans.BIKE -> {
+                Transportation.BIKE -> {
                     val startPlace =
                         placeService.getPlace(
                             startPlace.name,
@@ -52,7 +53,7 @@ class NavigatorService
                     return ArrivalTimeResult.BikeArrivalTime(duration)
                 }
 
-                else -> throw IllegalArgumentException("Invalid transportation type")
+                else -> throw CustomException("계산에 실패했어요. 두 장소가 너무 가깝거나 멀면 계산하기 힘들어요. 올바른 장소를 입력했는지 확인해 주세요.")
             }
         }
 
@@ -60,15 +61,15 @@ class NavigatorService
             startPlace: Place,
             endPlace: Place,
             targetArrivalTime: LocalDateTime,
-            trans: Trans,
+            transportation: Transportation,
         ): LocalDateTime {
             val threshold = 600
             var cnt = 0
             var departureTime = LocalDateTime.now()
-            when (trans) {
-                Trans.PUBTRANS -> {
+            when (transportation) {
+                Transportation.PUBTRANS -> {
                     while (true) {
-                        val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
+                        val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, transportation)
                         val delta =
                             when (estimatedArrivalTime) {
                                 is ArrivalTimeResult.PubtransArrivalTime -> {
@@ -92,8 +93,8 @@ class NavigatorService
                     }
                 }
 
-                Trans.BIKE -> {
-                    val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
+                Transportation.BIKE -> {
+                    val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, transportation)
                     when (estimatedArrivalTime) {
                         is ArrivalTimeResult.BikeArrivalTime -> {
                             return targetArrivalTime.minusSeconds(estimatedArrivalTime.duration)
@@ -105,7 +106,7 @@ class NavigatorService
                     }
                 }
 
-                else -> throw IllegalArgumentException("Invalid transportation type")
+                else -> throw CustomException("계산에 실패했어요. 두 장소가 너무 가깝거나 멀면 계산하기 힘들어요. 올바른 장소를 입력했는지 확인해 주세요.")
             }
             return departureTime
         }

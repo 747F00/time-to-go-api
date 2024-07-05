@@ -1,7 +1,7 @@
 package org.f00.timetogo.place
 
 import org.f00.timetogo.navigator.NavigatorService
-import org.f00.timetogo.navigator.Trans
+import org.f00.timetogo.navigator.Transportation
 import org.springframework.graphql.data.method.annotation.Argument
 import org.springframework.graphql.data.method.annotation.QueryMapping
 import org.springframework.stereotype.Controller
@@ -27,13 +27,13 @@ class PlaceResolver(
         @Argument departure: PlaceInput,
         @Argument arrival: PlaceInput,
         @Argument arrivalTime: LocalDateTime,
-        @Argument trans: Trans,
+        @Argument transportation: Transportation,
     ): LocalDateTime {
         return navigatorService.getDepartureTime(
             placeConverter.toPlace(departure),
             placeConverter.toPlace(arrival),
             arrivalTime,
-            trans,
+            transportation,
         )
     }
 }
