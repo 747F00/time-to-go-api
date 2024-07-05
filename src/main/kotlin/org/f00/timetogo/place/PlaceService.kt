@@ -1,11 +1,11 @@
 package org.f00.timetogo.place
 
-import org.f00.timetogo.bike.BikeService
-import org.f00.timetogo.pubtrans.PubtransService
+import com.google.gson.JsonParser
+import org.f00.timetogo.config.PlaceUrlProperties
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
-import java.time.LocalDateTime
-import java.time.temporal.ChronoUnit
+import java.net.URL
+import java.net.URLEncoder
 
 const val USER_AGENT: String =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
@@ -15,98 +15,59 @@ const val USER_AGENT: String =
 class PlaceService
     @Autowired
     constructor(
-        private val pubtransService: PubtransService,
-        private val bikeService: BikeService,
+        private val placeUrl: PlaceUrlProperties,
     ) {
-        fun getArrivalTime(
-            startPlace: Place,
-            endPlace: Place,
-            departureTime: LocalDateTime,
-            trans: String,
-        ): ArrivalTimeResult {
-            when (trans) {
-                "pubtrans" -> {
-                    val startPlace =
-                        pubtransService.getPlace(
-                            startPlace.name,
-                            startPlace.latitude.toString(),
-                            startPlace.longitude.toString(),
-                        )
-                    val endPlace = pubtransService.getPlace(endPlace.name, endPlace.latitude.toString(), endPlace.longitude.toString())
-                    val arrivalTime = pubtransService.getPubtransArrivalTime(startPlace, endPlace, departureTime)
-                    return ArrivalTimeResult.PubtransArrivalTime(arrivalTime)
-                }
-                "bike" -> {
-                    val startPlace =
-                        bikeService.getPlace(
-                            startPlace.name,
-                            startPlace.latitude.toString(),
-                            startPlace.longitude.toString(),
-                        )
-                    val endPlace =
-                        bikeService.getPlace(
-                            endPlace.name,
-                            endPlace.latitude.toString(),
-                            endPlace.longitude.toString(),
-                        )
-                    val duration = bikeService.getBikeArrivalTime(startPlace, endPlace)
-                    return ArrivalTimeResult.BikeArrivalTime(duration)
-                }
-                else -> throw IllegalArgumentException("Invalid transportation type")
-            }
+        fun getPlace(
+            placeName: String,
+            long: String?,
+            lat: String?,
+        ): Place {
+            val placeName = URLEncoder.encode(placeName, "UTF-8")
+            val searchCoord = if (!long.isNullOrBlank() && !lat.isNullOrBlank() && long != "null" && lat != "null") "$long%3B$lat" else ""
+            var urlString = placeUrl.placeName.replace("{placeName}", placeName)
+
+            val completeUrl = if (!searchCoord.isNullOrBlank()) "$urlString$searchCoord&boundary=" else urlString + "&boundary="
+            val response =
+                URL(completeUrl.toString()).openConnection().apply {
+                    setRequestProperty("User-Agent", USER_AGENT)
+                }.getInputStream().bufferedReader().readText()
+            val json = JsonParser.parseString(response).asJsonObject
+            val place = json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list")[0].asJsonObject
+            return Place(
+                place["x"].asDouble,
+                place["y"].asDouble,
+                place["id"].asString,
+                place["name"].asString,
+                place["address"].asString,
+            )
         }
 
-        fun getDepartureTime(
-            startPlace: Place,
-            endPlace: Place,
-            targetArrivalTime: LocalDateTime,
-            trans: String,
-        ): LocalDateTime {
-            val threshold = 600
-            var cnt = 0
-            var departureTime = LocalDateTime.now()
-            when (trans) {
-                "pubtrans" -> {
-                    while (true) {
-                        val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
-                        val delta =
-                            when (estimatedArrivalTime) {
-                                is ArrivalTimeResult.PubtransArrivalTime -> {
-                                    ChronoUnit.SECONDS.between(estimatedArrivalTime.arrivalTime, targetArrivalTime)
-                                }
+        fun getPlaces(
+            placeName: String,
+            long: String?,
+            lat: String?,
+        ): List<Place> {
+            val placeName = URLEncoder.encode(placeName, "UTF-8")
+            val searchCoord = if (!long.isNullOrBlank() && !lat.isNullOrBlank() && long != "null" && lat != "null") "$long%3B$lat" else ""
+            var urlString = placeUrl.placeName.replace("{placeName}", placeName)
 
-                                is ArrivalTimeResult.BikeArrivalTime -> {
-                                    0L
-                                }
-                            }
-                        cnt++
-                        println("$departureTime 에 출발하면, $estimatedArrivalTime 에 도착하고, 목표 시간과 $delta 만큼 차이남")
-
-                        if (delta in 1..<threshold) {
-                            break
-                        }
-                        departureTime = departureTime.plusSeconds(delta)
-                        if (cnt > 20 && delta > 0) {
-                            break
-                        }
-                    }
+            val completeUrl = if (!searchCoord.isNullOrBlank()) "$urlString$searchCoord&boundary=" else urlString + "&boundary="
+            val response =
+                URL(completeUrl.toString()).openConnection().apply {
+                    setRequestProperty("User-Agent", USER_AGENT)
+                }.getInputStream().bufferedReader().readText()
+            val json = JsonParser.parseString(response).asJsonObject
+            val places =
+                json.getAsJsonObject("result").getAsJsonObject("place").getAsJsonArray("list").map {
+                    val place = it.asJsonObject
+                    Place(
+                        place["x"].asDouble,
+                        place["y"].asDouble,
+                        place["id"].asString,
+                        place["name"].asString,
+                        place["address"].asString,
+                    )
                 }
-
-                "bike" -> {
-                    val estimatedArrivalTime = getArrivalTime(startPlace, endPlace, departureTime, trans)
-                    when (estimatedArrivalTime) {
-                        is ArrivalTimeResult.BikeArrivalTime -> {
-                            return targetArrivalTime.minusSeconds(estimatedArrivalTime.duration)
-                        }
-
-                        is ArrivalTimeResult.PubtransArrivalTime -> {
-                            0L
-                        }
-                    }
-                }
-
-                else -> throw IllegalArgumentException("Invalid transportation type")
-            }
-            return departureTime
+            return places
         }
     }

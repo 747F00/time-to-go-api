@@ -1,4 +1,4 @@
-package org.f00.timetogo.place
+package org.f00.timetogo.navigator
 
 import java.time.LocalDateTime
 

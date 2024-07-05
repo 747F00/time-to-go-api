@@ -1,5 +1,9 @@
+enum Trans{
+    PUBTRANS,
+    BIKE,
+}
 type Query{
     place(id : String) : Place
     places(long: String, lat: String, placeName: String) : [Place]
-    departureTime(departure: PlaceInput, arrival: PlaceInput, arrivalTime: String, trans: String) : String
+    departureTime(departure: PlaceInput, arrival: PlaceInput, arrivalTime: String, trans: Trans) : String
 }
