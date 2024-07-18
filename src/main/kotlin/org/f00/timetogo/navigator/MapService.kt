@@ -11,4 +11,10 @@ interface MapService<T> {
         endPlace: Place,
         departureTime: LocalDateTime?,
     ): T
+
+    fun getRoutes(
+        startPlace: Place,
+        endPlace: Place,
+        departureTime: LocalDateTime?,
+    ): Pair<List<Route>, Int>
 }
