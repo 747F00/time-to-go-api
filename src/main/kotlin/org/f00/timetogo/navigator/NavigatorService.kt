@@ -28,10 +28,15 @@ class NavigatorService
                     val startPlace =
                         placeService.getPlace(
                             startPlace.name,
-                            startPlace.latitude.toString(),
                             startPlace.longitude.toString(),
+                            startPlace.latitude.toString(),
                         )
-                    val endPlace = placeService.getPlace(endPlace.name, endPlace.latitude.toString(), endPlace.longitude.toString())
+                    val endPlace =
+                        placeService.getPlace(
+                            endPlace.name,
+                            endPlace.longitude.toString(),
+                            endPlace.latitude.toString(),
+                        )
                     val arrivalTime = pubtransService.getArrivalTime(startPlace, endPlace, departureTime)
                     return ArrivalTimeResult.PubtransArrivalTime(arrivalTime)
                 }
@@ -40,14 +45,14 @@ class NavigatorService
                     val startPlace =
                         placeService.getPlace(
                             startPlace.name,
-                            startPlace.latitude.toString(),
                             startPlace.longitude.toString(),
+                            startPlace.latitude.toString(),
                         )
                     val endPlace =
                         placeService.getPlace(
                             endPlace.name,
-                            endPlace.latitude.toString(),
                             endPlace.longitude.toString(),
+                            endPlace.latitude.toString(),
                         )
                     val duration = bikeService.getArrivalTime(startPlace, endPlace, departureTime)
                     return ArrivalTimeResult.BikeArrivalTime(duration)
@@ -109,5 +114,36 @@ class NavigatorService
                 else -> throw CustomException("계산에 실패했어요. 두 장소가 너무 가깝거나 멀면 계산하기 힘들어요. 올바른 장소를 입력했는지 확인해 주세요.")
             }
             return departureTime
+        }
+
+        fun getPath(
+            startPlace: Place,
+            endPlace: Place,
+            departureTime: LocalDateTime,
+        ): Path {
+            val startPlace =
+                placeService.getPlace(
+                    startPlace.name,
+                    startPlace.longitude.toString(),
+                    startPlace.latitude.toString(),
+                )
+            val endPlace =
+                placeService.getPlace(
+                    endPlace.name,
+                    endPlace.longitude.toString(),
+                    endPlace.latitude.toString(),
+                )
+            val routes =
+                pubtransService.getRoutes(
+                    startPlace,
+                    endPlace,
+                    departureTime,
+                )
+            val firstRoute = routes.first.firstOrNull() ?: throw CustomException("대중교통 경로를 찾을 수 없어요.")
+            return Path(
+                departureTime,
+                routes.second,
+                routes.first,
+            )
         }
     }

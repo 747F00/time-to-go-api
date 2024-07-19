@@ -1,9 +1,13 @@
 type Place {
+    longitude: String
+    latitude: String
     id: String
     name: String
     address: String
 }
 input PlaceInput {
+    longitude: String
+    latitude: String
     id: String
     name: String
     address: String

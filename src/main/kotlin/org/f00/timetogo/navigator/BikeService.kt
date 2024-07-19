@@ -36,4 +36,12 @@ class BikeService
                 throw CustomException("계산에 실패했어요. 두 장소가 너무 가깝거나 멀면 계산하기 힘들어요. 올바른 장소를 입력했는지 확인해 주세요.")
             }
         }
+
+        override fun getRoutes(
+            startPlace: Place,
+            endPlace: Place,
+            departureTime: LocalDateTime?,
+        ): Pair<List<Route>, Int> {
+            TODO("Not yet implemented")
+        }
     }

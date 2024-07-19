@@ -4,8 +4,25 @@ enum Transportation{
     CAR,
     WALK
 }
+type Route{
+    type: String
+    duration: Int
+    vehicles: [Vehicle]
+}
+type Vehicle{
+    name: String
+    color: String
+    darkColor: String
+    departure: String
+    arrival: String
+}
+type Path{
+    departureTime: String
+    duration: Int
+    routes: [Route]
+}
 type Query{
     place(id : String) : Place
     places(long: String, lat: String, placeName: String) : [Place]
-    departureTime(departure: PlaceInput, arrival: PlaceInput, arrivalTime: String, transportation: Transportation) : String
+    departureTime(departure: PlaceInput, arrival: PlaceInput, arrivalTime: String, transportation: Transportation) : Path
 }
