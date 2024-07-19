@@ -42,7 +42,6 @@ class PubtransService
             }
         }
 
-        // 한번만 호출하기 위해서 url 요청
         override fun getRoutes(
             startPlace: Place,
             endPlace: Place,

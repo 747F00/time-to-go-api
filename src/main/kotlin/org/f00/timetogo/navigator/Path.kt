@@ -6,5 +6,4 @@ data class Path(
     val departureTime: LocalDateTime,
     val duration: Int,
     val routes: List<Route>,
-) {
-}
+)
