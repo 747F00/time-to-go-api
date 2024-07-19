@@ -9,6 +9,7 @@ COPY ./gradle ./gradle
 COPY ./build.gradle.kts ./
 COPY ./settings.gradle.kts ./
 COPY ./src ./src
+COPY ./.editorconfig ./
 
 RUN chmod u+x ./gradlew
 RUN ./gradlew build -x test
