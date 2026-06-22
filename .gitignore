@@ -33,6 +33,7 @@ doc/api/
 .idea/
 
 # Config
+/application.yml
 src/main/resources/*.yml
 out/production/resources/*.yml
 out/production/resources/*.properties

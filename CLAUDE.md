@@ -7,7 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `time-to-go` is a Spring Boot (Kotlin) REST backend that answers "when should I leave?".
 Given a start place, an end place, a target arrival time, and a transportation mode, it
 computes the latest departure time and the route. It has **no database** — all data is
-scraped live from Naver Map's internal (undocumented) web APIs.
+fetched live from two official APIs: **Kakao Local** (place-name → coordinates) and
+**ODsay** (public-transit routing, quota ~1,000 calls/day). Only **public transit** is
+supported; the codebase previously scraped Naver Map's undocumented web APIs (see git
+history) but was migrated off them.
 
 ## Build, run, test
 
@@ -23,65 +26,71 @@ scraped live from Naver Map's internal (undocumented) web APIs.
 
 - JDK 17, Kotlin 1.9.23, Spring Boot 3.2.4, Spring MVC (`spring-boot-starter-web`).
 - The Kotlin 1.9.23 Gradle plugin **cannot run under JDK 25+** (it aborts with a bare
-  `25.0.2`-style version error before compiling). Build with JDK 17: `JAVA_HOME=<jdk17> ./gradlew …`.
+  `25.0.2`-style version error before compiling). Build with JDK 17–21:
+  `JAVA_HOME=<jdk17-21> ./gradlew …`.
 - REST endpoints (default port 8080):
   - `GET /api/places?placeName=&long=&lat=` → `[Place]` (`long`/`lat` optional).
   - `POST /api/departure-time` (JSON body, see `navigator/DepartureTimeRequest`) → `Path`.
 
 ### Required local config (gitignored)
 
-`application.yml` is **not** committed. CI/CD inject it from a secret. The committed
-`src/main/resources/application.yml` is partial (it lacks `app.naver.url.arrival-time.bike`,
-which `ArrivalTimeProperties` requires via `lateinit` and will fail startup if missing).
-You must supply a full `application.yml` with all of:
-- `app.naver.url.place-name`
-- `app.naver.url.arrival-time.pubtrans`
-- `app.naver.url.arrival-time.bike`
+`application.yml` is **not** committed — both `src/main/resources/*.yml` and the repo-root
+`/application.yml` are gitignored. CI/CD inject the file from the `APPLICATION` secret, so
+the repo ships **no** config; you must supply your own. Spring loads a root `./application.yml`
+(if present) at higher precedence than the classpath copy. Required keys (see
+`config/*Properties.kt`, bound via `lateinit` — startup fails if missing):
+- `app.kakao.apikey` — Kakao REST API key (sent as the `Authorization: KakaoAK …` header)
+- `app.odsay.apikey` — ODsay API key (URL-encoded into the query string at call time)
+- `spring.cors.allowed-origins` — list (or `*`); consumed by `config/CorsProperties` +
+  `config/WebConfig`, applied to `/api/**`. Endpoint URLs are **constants** in the services
+  (`KAKAO_SEARCH_URL`, `OdsayService.PATH_SEARCH_URL`), not config.
 
-These are URL templates (see `config/*Properties.kt`) with placeholders like `{placeName}`,
-`{encodedStartPlace}`, `{encodedEndPlace}`, and the literal token `departureTimeFormatted`
-that the services string-replace at request time.
+For local runs, keys live in the gitignored `.env`; the committed template uses
+`${KAKAO_API_KEY:}` / `${ODSAY_API_KEY:}` / `${CORS_ALLOWED_ORIGINS:*}` placeholders, so
+`set -a; source ./.env; set +a` before `./gradlew bootRun`.
 
 Note: `DataSourceAutoConfiguration` is excluded in `application.yml` — JPA is on the
 classpath but no datasource is configured; do not assume a persistence layer exists.
 
 ## Architecture
 
-REST controllers → service layer that scrapes Naver Map → typed JSON results.
+REST controllers → service layer calling Kakao + ODsay → typed JSON results.
 
 - **`place/PlaceController`** (`GET /api/places`) and **`navigator/NavigatorController`**
   (`POST /api/departure-time`) — the two `@RestController` entry points. The departure-time
   request body deserializes into `navigator/DepartureTimeRequest` (two `PlaceInput`s + an
   ISO `arrivalTime` + a `Transportation` enum); `PlaceConverter` maps `PlaceInput` → `Place`.
   Note `Place.longitude`/`latitude` are `Double?`, so they serialize as JSON **numbers**.
-- **`place/PlaceService`** — resolves a free-text place name (+ optional lon/lat) to a
-  concrete `Place` (id, coords, address) by hitting Naver's place search API and parsing
-  JSON with **Gson**.
-- **`navigator/NavigatorService`** — orchestrator. `getDepartureTime` finds the right
-  departure by *iterative search*: it repeatedly calls the pubtrans API, measures the gap
-  between estimated and target arrival, and adjusts departure by that delta (caps at ~20
-  iterations / 600s threshold). `getPath` returns the route breakdown.
-- **`navigator/MapService<T>`** — the per-mode abstraction. Two implementations are
-  injected **by `@Qualifier`**, not by type:
-  - `PubtransService` (`@Qualifier("pubtrans")`, `MapService<LocalDateTime>`) — returns an
-    arrival timestamp; also implements `getRoutes` (parsed with **kotlinx.serialization**).
-  - `BikeService` (`@Qualifier("bike")`, `MapService<Long>`) — returns a duration in
-    seconds; `getRoutes` is a `TODO()` (unimplemented — will throw if called).
-  - Modes `CAR` and `WALK` exist in the `Transportation` enum but are **not implemented**;
-    they hit the `else ->` branch and throw `CustomException`.
-- **`navigator/ArrivalTimeResult`** — sealed class (`PubtransArrivalTime` vs
-  `BikeArrivalTime`) reflecting the two `MapService<T>` return shapes; `when` branches over
-  it are exhaustive, so adding a mode means adding a subclass.
+- **`place/PlaceService`** — resolves a free-text place name (+ optional lon/lat bias) to a
+  concrete `Place` (id, coords, address) via the **Kakao Local** keyword-search REST API,
+  parsing the `documents[]` JSON with **Gson**. (Kakao `x` = longitude, `y` = latitude.)
+- **`navigator/NavigatorService`** — orchestrator, transit-only. `getDeparturePath` makes a
+  **single** ODsay call and computes `departureTime = arrivalTime − totalTime` (ODsay returns
+  a static trip time, so there is **no** iterative search and no time-of-day/last-train
+  awareness). Coordinates already on the incoming `Place` are reused; Kakao is only re-queried
+  when a coordinate is missing. Non-`PUBTRANS` modes throw `CustomException`.
+- **`navigator/OdsayService`** — the ODsay client. One `searchPubTransPathT` call returns both
+  the total time and the `subPath[]` breakdown, parsed with **kotlinx.serialization**
+  (`Json.parseToJsonElement`) into `Route`/`Vehicle`. ODsay times are minutes; the service
+  converts to **seconds** to match the previous response contract.
+- **`navigator/TransitColors`** — ODsay supplies no line colors (Naver did), so this maps the
+  ODsay subway `subwayCode` / bus `type` to best-effort hex for `Vehicle.color`/`darkColor`;
+  unknown codes fall back to gray.
 
-### External-API scraping conventions (important)
+> Removed in the migration: `MapService<T>`, `PubtransService`, `BikeService`,
+> `ArrivalTimeResult`, and the iterative-search loop. `Transportation` still has
+> `BIKE`/`CAR`/`WALK` for request compatibility but only `PUBTRANS` is implemented.
 
-- Every outbound call sets `User-Agent` (`place/PlaceService.USER_AGENT`) to a desktop
-  Chrome string to avoid being blocked.
-- Responses are parsed two different ways across the codebase: **Gson** in `place/`,
-  **kotlinx.serialization** (`Json.parseToJsonElement`) in `navigator/PubtransService`.
-  Some parsing is brittle string splitting (`response.split("\"arrivalTime\":")[1]...`).
-  This is inherent to scraping an undocumented API — when Naver changes its response shape,
-  these break. Wrap new parsing in try/catch and rethrow `CustomException`.
+### External-API conventions (important)
+
+- **CORS** is applied in `config/WebConfig` (a `WebMvcConfigurer`) from
+  `spring.cors.allowed-origins`; `*`/empty uses `allowedOriginPatterns("*")`, otherwise an
+  explicit allow-list. A 403 "Invalid CORS request" means the request's `Origin` isn't allowed.
+- Kakao auth is the `Authorization: KakaoAK <key>` header; the ODsay key is URL-encoded into
+  the query string. ODsay error responses carry an `error` object instead of `result`.
+- Both APIs are documented/official, but still wrap parsing in try/catch and rethrow
+  `CustomException` — a place with no `documents`, or an ODsay `error`/empty `path`, should
+  surface as a clean 400.
 
 ### Error handling
 
@@ -101,7 +110,9 @@ REST controllers → service layer that scrapes Naver Map → typed JSON results
 
 - Default branch is `main`; active development branch is `develop`. PRs target `develop`.
 - **CI** (`.github/workflows/test.yml`): runs `./gradlew test` on PRs into `develop`,
-  injecting `application.yml` from the `APPLICATION` secret.
+  injecting `application.yml` from the `APPLICATION` secret. That secret must carry the
+  current schema (`app.kakao.apikey`, `app.odsay.apikey`, `spring.cors.allowed-origins`) —
+  it is the only source of config, since no `application.yml` is committed.
 - **CD** (`.github/workflows/deployment.yml`): on PR *merge*, builds a Docker image, pushes
   to Docker Hub, then SSHes to the host to redeploy. The container runs the
   `*-SNAPSHOT.jar` on port 8080.

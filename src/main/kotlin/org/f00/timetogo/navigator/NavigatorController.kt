@@ -18,13 +18,11 @@ class NavigatorController(
     ): Path {
         val departure = placeConverter.toPlace(request.departure)
         val arrival = placeConverter.toPlace(request.arrival)
-        val departureTime =
-            navigatorService.getDepartureTime(
-                departure,
-                arrival,
-                request.arrivalTime,
-                request.transportation,
-            )
-        return navigatorService.getPath(departure, arrival, departureTime)
+        return navigatorService.getDeparturePath(
+            departure,
+            arrival,
+            request.arrivalTime,
+            request.transportation,
+        )
     }
 }
