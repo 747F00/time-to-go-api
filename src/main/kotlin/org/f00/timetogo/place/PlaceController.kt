@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/places")
+@RequestMapping("/places")
 class PlaceController(
     private val placeService: PlaceService,
 ) {

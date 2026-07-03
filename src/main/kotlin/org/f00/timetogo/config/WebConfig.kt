@@ -10,7 +10,7 @@ class WebConfig(
 ) : WebMvcConfigurer {
     override fun addCorsMappings(registry: CorsRegistry) {
         val mapping =
-            registry.addMapping("/api/**")
+            registry.addMapping("/**")
                 .allowedMethods("GET", "POST", "OPTIONS")
                 .allowedHeaders("*")
 

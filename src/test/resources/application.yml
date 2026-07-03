@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: time-to-go
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+  cors:
+    allowed-origins: "*"
+app:
+  kakao:
+    apikey: test-kakao-key
+  odsay:
+    apikey: test-odsay-key

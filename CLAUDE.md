@@ -29,8 +29,8 @@ history) but was migrated off them.
   `25.0.2`-style version error before compiling). Build with JDK 17–21:
   `JAVA_HOME=<jdk17-21> ./gradlew …`.
 - REST endpoints (default port 8080):
-  - `GET /api/places?placeName=&long=&lat=` → `[Place]` (`long`/`lat` optional).
-  - `POST /api/departure-time` (JSON body, see `navigator/DepartureTimeRequest`) → `Path`.
+  - `GET /places?placeName=&long=&lat=` → `[Place]` (`long`/`lat` optional).
+  - `POST /departure-time` (JSON body, see `navigator/DepartureTimeRequest`) → `Path`.
 
 ### Required local config (gitignored)
 
@@ -42,7 +42,7 @@ the repo ships **no** config; you must supply your own. Spring loads a root `./a
 - `app.kakao.apikey` — Kakao REST API key (sent as the `Authorization: KakaoAK …` header)
 - `app.odsay.apikey` — ODsay API key (URL-encoded into the query string at call time)
 - `spring.cors.allowed-origins` — list (or `*`); consumed by `config/CorsProperties` +
-  `config/WebConfig`, applied to `/api/**`. Endpoint URLs are **constants** in the services
+  `config/WebConfig`, applied to `/**`. Endpoint URLs are **constants** in the services
   (`KAKAO_SEARCH_URL`, `OdsayService.PATH_SEARCH_URL`), not config.
 
 For local runs, keys live in the gitignored `.env`; the committed template uses
@@ -56,8 +56,8 @@ classpath but no datasource is configured; do not assume a persistence layer exi
 
 REST controllers → service layer calling Kakao + ODsay → typed JSON results.
 
-- **`place/PlaceController`** (`GET /api/places`) and **`navigator/NavigatorController`**
-  (`POST /api/departure-time`) — the two `@RestController` entry points. The departure-time
+- **`place/PlaceController`** (`GET /places`) and **`navigator/NavigatorController`**
+  (`POST /departure-time`) — the two `@RestController` entry points. The departure-time
   request body deserializes into `navigator/DepartureTimeRequest` (two `PlaceInput`s + an
   ISO `arrivalTime` + a `Transportation` enum); `PlaceConverter` maps `PlaceInput` → `Place`.
   Note `Place.longitude`/`latitude` are `Double?`, so they serialize as JSON **numbers**.

@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/departure-time")
+@RequestMapping("/departure-time")
 class NavigatorController(
     private val navigatorService: NavigatorService,
     private val placeConverter: PlaceConverter,
