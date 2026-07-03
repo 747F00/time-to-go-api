@@ -11,7 +11,7 @@ class WebConfig(
     override fun addCorsMappings(registry: CorsRegistry) {
         val mapping =
             registry.addMapping("/**")
-                .allowedMethods("GET", "POST", "OPTIONS")
+                .allowedMethods("GET", "OPTIONS")
                 .allowedHeaders("*")
 
         val origins = corsProperties.allowedOrigins

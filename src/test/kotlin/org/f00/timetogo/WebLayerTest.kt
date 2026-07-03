@@ -1,6 +1,5 @@
 package org.f00.timetogo
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.f00.timetogo.exception.CustomException
 import org.f00.timetogo.navigator.OdsayService
 import org.f00.timetogo.navigator.Route
@@ -13,10 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
-import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -31,9 +28,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 class WebLayerTest {
     @Autowired
     lateinit var mockMvc: MockMvc
-
-    @Autowired
-    lateinit var objectMapper: ObjectMapper
 
     @MockBean
     lateinit var placeService: PlaceService
@@ -80,7 +74,7 @@ class WebLayerTest {
     }
 
     @Test
-    fun `POST departure-time returns the computed path`() {
+    fun `GET departure-time returns the computed path`() {
         val start = Place(127.0, 37.0, "s", "출발지", "서울 출발구")
         val end = Place(127.1, 37.1, "e", "도착지", "서울 도착구")
         val routes =
@@ -89,11 +83,7 @@ class WebLayerTest {
             )
         given(odsayService.search(start, end)).willReturn(OdsayService.TransitResult(1800, routes))
 
-        mockMvc.perform(
-            post("/departure-time")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(departureRequest("PUBTRANS"))),
-        )
+        mockMvc.perform(departureRequest("PUBTRANS"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.duration").value(1800))
             .andExpect(jsonPath("$.departureTime").value("2026-06-23T08:30:00"))
@@ -102,36 +92,25 @@ class WebLayerTest {
     }
 
     @Test
-    fun `POST departure-time rejects unsupported transportation with HTTP 400`() {
-        mockMvc.perform(
-            post("/departure-time")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(departureRequest("CAR"))),
-        )
+    fun `GET departure-time rejects unsupported transportation with HTTP 400`() {
+        mockMvc.perform(departureRequest("CAR"))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.message").value("현재는 대중교통 길찾기만 지원해요."))
     }
 
-    /** A well-formed request body that resolves to the mocked start/end places above. */
+    /** A well-formed query string that resolves to the mocked start/end places above. */
     private fun departureRequest(transportation: String) =
-        mapOf(
-            "departure" to
-                mapOf(
-                    "longitude" to 127.0,
-                    "latitude" to 37.0,
-                    "id" to "s",
-                    "name" to "출발지",
-                    "address" to "서울 출발구",
-                ),
-            "arrival" to
-                mapOf(
-                    "longitude" to 127.1,
-                    "latitude" to 37.1,
-                    "id" to "e",
-                    "name" to "도착지",
-                    "address" to "서울 도착구",
-                ),
-            "arrivalTime" to "2026-06-23T09:00:00",
-            "transportation" to transportation,
-        )
+        get("/departure-time")
+            .param("departure_longitude", "127.0")
+            .param("departure_latitude", "37.0")
+            .param("departure_id", "s")
+            .param("departure_name", "출발지")
+            .param("departure_address", "서울 출발구")
+            .param("arrival_longitude", "127.1")
+            .param("arrival_latitude", "37.1")
+            .param("arrival_id", "e")
+            .param("arrival_name", "도착지")
+            .param("arrival_address", "서울 도착구")
+            .param("arrival_time", "2026-06-23T09:00:00")
+            .param("transportation", transportation)
 }

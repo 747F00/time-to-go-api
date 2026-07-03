@@ -21,7 +21,7 @@ flowchart LR
     subgraph app["time-to-go (Spring Boot / Kotlin)"]
         direction TB
         PC["PlaceController<br/>GET /places"]
-        NC["NavigatorController<br/>POST /departure-time"]
+        NC["NavigatorController<br/>GET /departure-time"]
 
         PS["PlaceService"]
         NS["NavigatorService<br/>(transit-only orchestrator)"]
@@ -36,7 +36,7 @@ flowchart LR
     ODsay[("ODsay API")]
 
     Client -->|placeName, long?, lat?| PC
-    Client -->|DepartureTimeRequest JSON| NC
+    Client -->|query params| NC
 
     PC --> PS
     NC --> Conv
@@ -65,7 +65,7 @@ sequenceDiagram
     participant OS as OdsayService
     participant O as ODsay
 
-    C->>NC: POST /departure-time (DepartureTimeRequest)
+    C->>NC: GET /departure-time?departure_...&arrival_...
     NC->>NC: PlaceConverter maps PlaceInput → Place
     NC->>NS: getDeparturePath(start, end, arrivalTime, transportation)
     alt transportation != PUBTRANS
@@ -91,7 +91,7 @@ sequenceDiagram
 
 ## API
 
-Base path: `/` · default port `8080` · all bodies are `application/json`.
+Base path: `/` · default port `8080` · responses are `application/json`.
 
 ### `GET /places`
 
@@ -123,36 +123,29 @@ Resolve a free-text place name to concrete places (id, coordinates, address) via
 curl "http://localhost:8080/places?placeName=강남역&long=127.02&lat=37.49"
 ```
 
-### `POST /departure-time`
+### `GET /departure-time`
 
 Compute the latest departure time and the transit route for a target arrival time.
 
-**Request body** — `DepartureTimeRequest`
+**Query params**
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `departure` | `PlaceInput` | Start place. |
-| `arrival` | `PlaceInput` | End place. |
-| `arrivalTime` | string (ISO-8601 `LocalDateTime`, e.g. `2026-06-23T09:00:00`) | Target arrival time. |
-| `transportation` | enum | One of `PUBTRANS`, `BIKE`, `CAR`, `WALK` — only `PUBTRANS` is implemented. |
+| Query param | Type | Required | Description |
+|-------------|------|----------|-------------|
+| `departure_longitude` | number | no | Start longitude. Provide with `departure_latitude` to skip Kakao lookup. |
+| `departure_latitude` | number | no | Start latitude. Provide with `departure_longitude` to skip Kakao lookup. |
+| `departure_id` | string | yes | Start place id. |
+| `departure_name` | string | yes | Start place name; used for Kakao lookup when coordinates are missing. |
+| `departure_address` | string | yes | Start address. |
+| `arrival_longitude` | number | no | End longitude. Provide with `arrival_latitude` to skip Kakao lookup. |
+| `arrival_latitude` | number | no | End latitude. Provide with `arrival_longitude` to skip Kakao lookup. |
+| `arrival_id` | string | yes | End place id. |
+| `arrival_name` | string | yes | End place name; used for Kakao lookup when coordinates are missing. |
+| `arrival_address` | string | yes | End address. |
+| `arrival_time` | string | yes | Target arrival time as ISO-8601 `LocalDateTime`, e.g. `2026-06-23T09:00:00`. |
+| `transportation` | enum | yes | One of `PUBTRANS`, `BIKE`, `CAR`, `WALK` — only `PUBTRANS` is implemented. |
 
-`PlaceInput` carries the same fields as `Place`. Provide `longitude`/`latitude` to skip the
-Kakao lookup; if either is `null`, the place `name` is resolved via Kakao first.
-
-```json
-{
-  "departure": {
-    "longitude": 127.027619, "latitude": 37.497952,
-    "id": "8133275", "name": "강남역", "address": "서울 강남구 강남대로 396"
-  },
-  "arrival": {
-    "longitude": 126.972559, "latitude": 37.555134,
-    "id": "8159113", "name": "서울역", "address": "서울 중구 한강대로 405"
-  },
-  "arrivalTime": "2026-06-23T09:00:00",
-  "transportation": "PUBTRANS"
-}
-```
+Provide each `*_longitude`/`*_latitude` pair to skip the Kakao lookup. If either coordinate is
+omitted for a place, its `*_name` is resolved via Kakao first.
 
 **200** → `Path`
 
@@ -190,9 +183,19 @@ number, `color`/`darkColor` are best-effort hex from `TransitColors` (ODsay supp
 **Example**
 
 ```bash
-curl -X POST http://localhost:8080/departure-time \
-  -H 'Content-Type: application/json' \
-  -d @request.json
+curl --get "http://localhost:8080/departure-time" \
+  --data-urlencode "departure_longitude=127.027619" \
+  --data-urlencode "departure_latitude=37.497952" \
+  --data-urlencode "departure_id=8133275" \
+  --data-urlencode "departure_name=강남역" \
+  --data-urlencode "departure_address=서울 강남구 강남대로 396" \
+  --data-urlencode "arrival_longitude=126.972559" \
+  --data-urlencode "arrival_latitude=37.555134" \
+  --data-urlencode "arrival_id=8159113" \
+  --data-urlencode "arrival_name=서울역" \
+  --data-urlencode "arrival_address=서울 중구 한강대로 405" \
+  --data-urlencode "arrival_time=2026-06-23T09:00:00" \
+  --data-urlencode "transportation=PUBTRANS"
 ```
 
 ### Errors

@@ -30,7 +30,10 @@ history) but was migrated off them.
   `JAVA_HOME=<jdk17-21> ./gradlew …`.
 - REST endpoints (default port 8080):
   - `GET /places?placeName=&long=&lat=` → `[Place]` (`long`/`lat` optional).
-  - `POST /departure-time` (JSON body, see `navigator/DepartureTimeRequest`) → `Path`.
+  - `GET /departure-time?...` → `Path` using lower_case query params:
+    `departure_longitude`, `departure_latitude`, `departure_id`, `departure_name`,
+    `departure_address`, `arrival_longitude`, `arrival_latitude`, `arrival_id`,
+    `arrival_name`, `arrival_address`, `arrival_time`, and `transportation`.
 
 ### Required local config (gitignored)
 
@@ -57,10 +60,10 @@ classpath but no datasource is configured; do not assume a persistence layer exi
 REST controllers → service layer calling Kakao + ODsay → typed JSON results.
 
 - **`place/PlaceController`** (`GET /places`) and **`navigator/NavigatorController`**
-  (`POST /departure-time`) — the two `@RestController` entry points. The departure-time
-  request body deserializes into `navigator/DepartureTimeRequest` (two `PlaceInput`s + an
-  ISO `arrivalTime` + a `Transportation` enum); `PlaceConverter` maps `PlaceInput` → `Place`.
-  Note `Place.longitude`/`latitude` are `Double?`, so they serialize as JSON **numbers**.
+  (`GET /departure-time`) — the two `@RestController` entry points. The departure-time
+  request uses flattened lower_case query params (`departure_*`, `arrival_*`, `arrival_time`,
+  `transportation`); `PlaceConverter` maps those `PlaceInput` values → `Place`. Coordinate
+  query params are optional, and missing coordinates are resolved by place name.
 - **`place/PlaceService`** — resolves a free-text place name (+ optional lon/lat bias) to a
   concrete `Place` (id, coords, address) via the **Kakao Local** keyword-search REST API,
   parsing the `documents[]` JSON with **Gson**. (Kakao `x` = longitude, `y` = latitude.)
