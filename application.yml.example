@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: time-to-go
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://time-to-go.seheon.kr,http://localhost:3000}
+
+app:
+  kakao:
+    apikey: ${KAKAO_API_KEY:}
+  odsay:
+    apikey: ${ODSAY_API_KEY:}

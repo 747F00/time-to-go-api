@@ -223,11 +223,37 @@ intended to be shown to the client.
 
 See [`CLAUDE.md`](./CLAUDE.md) for full build/run/config details. In short:
 
+1. Copy [`application.yml.example`](./application.yml.example) to `application.yml` and fill in
+   your API keys, or keep the placeholders and supply keys via environment variables.
+2. Source your environment file:
+
 ```bash
 set -a; source ./.env; set +a      # KAKAO_API_KEY / ODSAY_API_KEY / CORS_ALLOWED_ORIGINS
 JAVA_HOME=<jdk17-21> ./gradlew bootRun
 ```
 
+Example `.env`:
+
+```bash
+KAKAO_API_KEY=your-kakao-rest-api-key
+ODSAY_API_KEY=your-odsay-api-key
+CORS_ALLOWED_ORIGINS=https://time-to-go.seheon.kr,http://localhost:3000
+```
+
 `application.yml` is gitignored and not committed; supply `app.kakao.apikey`,
 `app.odsay.apikey`, and `spring.cors.allowed-origins`. Build with JDK 17–21 (the Kotlin 1.9.23
 Gradle plugin cannot run under JDK 25+).
+
+## Deployment note
+
+The production `application.yml` is injected from the GitHub `APPLICATION` secret in CI/CD.
+Update that secret to include the production frontend origin:
+
+```yaml
+spring:
+  cors:
+    allowed-origins:
+      - https://time-to-go.seheon.kr
+```
+
+Add any additional origins (for example `http://localhost:3000` for local development) as needed.

@@ -4,7 +4,9 @@ spring:
   autoconfigure:
     exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
   cors:
-    allowed-origins: "*"
+    allowed-origins:
+      - https://time-to-go.seheon.kr
+      - http://localhost:3000
 app:
   kakao:
     apikey: test-kakao-key
