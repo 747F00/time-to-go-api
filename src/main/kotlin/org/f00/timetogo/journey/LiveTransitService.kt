@@ -25,7 +25,8 @@ open class LiveTransitService {
         }
     }
 
-    internal fun firstTransitLeg(candidate: CandidateRoute): Route? = candidate.routes.firstOrNull { it.type == "BUS" || it.type == "SUBWAY" }
+    internal fun firstTransitLeg(candidate: CandidateRoute): Route? =
+        candidate.routes.firstOrNull { it.type == "BUS" || it.type == "SUBWAY" }
 
     // ponytail: still stubbed; Task 4 wires the TAGO 3-call chain
     private fun fetchTagoBusWait(
