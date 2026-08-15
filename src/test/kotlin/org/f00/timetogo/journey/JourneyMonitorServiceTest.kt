@@ -126,7 +126,7 @@ class JourneyMonitorServiceTest {
                 candidates = listOf(CandidateRoute("only", listOf(Route("BUS", 600, emptyList())), 600)),
             )
 
-        val updated = monitor.tick(journey, now) { if (it.type == "BUS") 180 else 0 }
+        val updated = monitor.tick(journey, now) { if (it.id == "only") 180 else 0 }
 
         // 600 + 180 delay + 420 buffer/egress = 1200s -> leaveBy 08:40:00
         assertEquals(LocalDateTime.of(2026, 6, 23, 8, 40, 0), updated.leaveBy)

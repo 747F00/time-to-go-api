@@ -34,7 +34,10 @@ class JourneySchedulerTest {
     }
 
     private class FixedDelayLiveTransitService(private val delaysByType: Map<String, Int>) : LiveTransitService() {
-        override fun fetchDelaySeconds(route: Route): Int = delaysByType[route.type] ?: 0
+        override fun fetchFirstLegWaitSeconds(
+            journey: Journey,
+            candidate: CandidateRoute,
+        ): Int = firstTransitLeg(candidate)?.let { delaysByType[it.type] } ?: 0
     }
 
     private fun place(name: String) = Place(127.0, 37.0, "id-$name", name, "addr-$name")

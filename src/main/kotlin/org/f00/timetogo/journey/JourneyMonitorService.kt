@@ -1,6 +1,5 @@
 package org.f00.timetogo.journey
 
-import org.f00.timetogo.navigator.Route
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -45,7 +44,7 @@ class JourneyMonitorService(
     fun tick(
         journey: Journey,
         now: LocalDateTime,
-    ): Journey = tick(journey, now, liveTransitService::fetchDelaySeconds)
+    ): Journey = tick(journey, now) { liveTransitService.fetchFirstLegWaitSeconds(journey, it) }
 
     private data class EvaluatedCandidate(
         val id: String,
@@ -58,14 +57,14 @@ class JourneyMonitorService(
     internal fun tick(
         journey: Journey,
         now: LocalDateTime,
-        delayLookup: (Route) -> Int,
+        delayLookup: (CandidateRoute) -> Int,
     ): Journey {
         if (journey.monitoringState != MonitoringState.ACTIVE) return journey
         if (!shouldPoll(journey, now)) return journey
 
         val evaluated =
             journey.candidateRoutes.map { candidate ->
-                val liveDelaySeconds = candidate.routes.sumOf { delayLookup(it) }
+                val liveDelaySeconds = delayLookup(candidate)
                 val bufferSeconds = journey.destinationBufferMinutes * 60 + journey.firstFloorEgressMinutes * 60
                 val totalTravelTimeSeconds = candidate.baseDurationSeconds + liveDelaySeconds + bufferSeconds
                 val leaveBy = journey.arrivalDeadline.minusSeconds(totalTravelTimeSeconds.toLong())

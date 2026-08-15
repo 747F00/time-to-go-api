@@ -4,25 +4,35 @@ import org.f00.timetogo.navigator.Route
 import org.springframework.stereotype.Service
 
 /**
- * Returns the current live delay (in seconds) for a transit leg.
+ * Live "wait at the first boarding point" lookup (first-leg wait model).
  *
- * Bus delays are fetched from the MOLIT TAGO API; subway delays come from the
- * data.go.kr Seoul real-time train-location API. Until those HTTP integrations
- * are wired, both sources return zero delay so the monitoring loop can still be
- * tested end-to-end.
+ * Delay = seconds until the next matching vehicle reaches the candidate's first
+ * BUS/SUBWAY boarding stop; later legs contribute 0 because ODsay's totalTime
+ * already includes average transfer waits. Bus countdowns come from the MOLIT
+ * TAGO API, subway countdowns from the Seoul realtime-arrival API.
  */
 @Service
 open class LiveTransitService {
-    open fun fetchDelaySeconds(route: Route): Int =
-        when (route.type) {
-            "BUS" -> fetchTagoBusDelay(route)
-            "SUBWAY" -> fetchSeoulSubwayDelay(route)
+    open fun fetchFirstLegWaitSeconds(
+        journey: Journey,
+        candidate: CandidateRoute,
+    ): Int {
+        val leg = firstTransitLeg(candidate) ?: return 0
+        return when (leg.type) {
+            "BUS" -> fetchTagoBusWait(journey, leg)
+            "SUBWAY" -> fetchSeoulSubwayWait(leg)
             else -> 0
         }
+    }
 
-    // ponytail: stubbed TAGO bus integration; replace with REST call when API key/endpoint land
-    private fun fetchTagoBusDelay(route: Route): Int = 0
+    internal fun firstTransitLeg(candidate: CandidateRoute): Route? = candidate.routes.firstOrNull { it.type == "BUS" || it.type == "SUBWAY" }
 
-    // ponytail: stubbed data.go.kr subway integration; replace with REST call when API key/endpoint land
-    private fun fetchSeoulSubwayDelay(route: Route): Int = 0
+    // ponytail: still stubbed; Task 4 wires the TAGO 3-call chain
+    private fun fetchTagoBusWait(
+        journey: Journey,
+        leg: Route,
+    ): Int = 0
+
+    // ponytail: still stubbed; Task 3 wires the Seoul realtime-arrival call
+    private fun fetchSeoulSubwayWait(leg: Route): Int = 0
 }
