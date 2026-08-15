@@ -68,8 +68,10 @@ open class LiveTransitService(
         val body =
             try {
                 val encoded = URLEncoder.encode(station, "UTF-8")
-                URL("$SEOUL_ARRIVAL_URL/${seoul.apikey}/json/realtimeStationArrival/0/10/$encoded")
-                    .openConnection().getInputStream().bufferedReader().readText()
+                val connection = URL("$SEOUL_ARRIVAL_URL/${seoul.apikey}/json/realtimeStationArrival/0/10/$encoded").openConnection()
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.getInputStream().bufferedReader().readText()
             } catch (e: Exception) {
                 log.warn("seoul subway arrival fetch failed station={}", station, e)
                 return 0
