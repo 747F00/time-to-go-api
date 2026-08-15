@@ -11,3 +11,7 @@ app:
     apikey: ${KAKAO_API_KEY:}
   odsay:
     apikey: ${ODSAY_API_KEY:}
+  tago:
+    apikey: ${TAGO_API_KEY:}
+  seoul:
+    apikey: ${SEOUL_API_KEY:}

@@ -1,5 +1,7 @@
 package org.f00.timetogo.journey
 
+import org.f00.timetogo.config.SeoulProperties
+import org.f00.timetogo.config.TagoProperties
 import org.f00.timetogo.navigator.Route
 import org.f00.timetogo.place.Place
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -10,7 +12,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 
 class JourneyMonitorServiceTest {
-    private val liveTransitService = LiveTransitService()
+    private val liveTransitService = LiveTransitService(SeoulProperties().apply { apikey = "k" }, TagoProperties().apply { apikey = "k" })
     private val monitor = JourneyMonitorService(liveTransitService)
 
     private fun place(name: String) = Place(127.0, 37.0, "id-$name", name, "addr-$name")

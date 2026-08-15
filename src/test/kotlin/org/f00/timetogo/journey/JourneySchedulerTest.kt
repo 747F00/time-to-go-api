@@ -1,5 +1,7 @@
 package org.f00.timetogo.journey
 
+import org.f00.timetogo.config.SeoulProperties
+import org.f00.timetogo.config.TagoProperties
 import org.f00.timetogo.navigator.Route
 import org.f00.timetogo.place.Place
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +35,8 @@ class JourneySchedulerTest {
         }
     }
 
-    private class FixedDelayLiveTransitService(private val delaysByType: Map<String, Int>) : LiveTransitService() {
+    private class FixedDelayLiveTransitService(private val delaysByType: Map<String, Int>) :
+        LiveTransitService(SeoulProperties().apply { apikey = "k" }, TagoProperties().apply { apikey = "k" }) {
         override fun fetchFirstLegWaitSeconds(
             journey: Journey,
             candidate: CandidateRoute,
