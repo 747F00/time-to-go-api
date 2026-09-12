@@ -55,6 +55,25 @@ For local runs, keys live in the gitignored `.env`; the committed template uses
 Note: `DataSourceAutoConfiguration` is excluded in `application.yml` — JPA is on the
 classpath but no datasource is configured; do not assume a persistence layer exists.
 
+### Local dev container
+
+For anyone developing against this API without running Gradle directly
+(e.g. `time-to-go-web`'s dev environment), `docker-compose.dev.yml` runs
+the API in a container fully isolated from production:
+
+```bash
+# one-time: ensure src/main/resources/application.yml exists
+# (cp application.yml.example src/main/resources/application.yml if not)
+
+docker compose -f docker-compose.dev.yml up --build
+```
+
+API is then live at `http://localhost:8081` — a different port from
+production's 8080 on this same host. Rebuild (`--build`) whenever backend
+source changes; this container has no hot reload, it's a stable target
+for other apps to develop against, not an API iteration tool (use
+`./gradlew bootRun` for that).
+
 ## Architecture
 
 REST controllers → service layer calling Kakao + ODsay → typed JSON results.
