@@ -16,6 +16,9 @@ class JourneyRepository {
 
     fun findActive(): List<Journey> = store.values.filter { it.monitoringState == MonitoringState.ACTIVE }
 
+    fun findActiveByDeviceId(deviceId: String): Journey? =
+        store.values.firstOrNull { it.deviceId == deviceId && it.monitoringState == MonitoringState.ACTIVE }
+
     fun delete(id: String) {
         store.remove(id)
     }
