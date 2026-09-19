@@ -22,4 +22,20 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.statusCode)
         assertEquals("CustomException", response.body?.message)
     }
+
+    @Test
+    fun `maps ConflictException to a 409 with its message`() {
+        val response = handler.handleConflictException(ConflictException("이미 진행 중인 여정이 있어요."))
+
+        assertEquals(HttpStatus.CONFLICT, response.statusCode)
+        assertEquals("이미 진행 중인 여정이 있어요.", response.body?.message)
+    }
+
+    @Test
+    fun `falls back to a default message when the conflict carries none`() {
+        val response = handler.handleConflictException(ConflictException(null))
+
+        assertEquals(HttpStatus.CONFLICT, response.statusCode)
+        assertEquals("ConflictException", response.body?.message)
+    }
 }
