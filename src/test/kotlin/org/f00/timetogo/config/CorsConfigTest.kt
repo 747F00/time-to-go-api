@@ -69,6 +69,28 @@ class CorsConfigTest {
             .andExpect(header().doesNotExist("Access-Control-Allow-Origin"))
     }
 
+    @Test
+    fun `production origin may preflight a journey create`() {
+        mockMvc.perform(
+            options("/journeys")
+                .header("Origin", PRODUCTION_ORIGIN)
+                .header("Access-Control-Request-Method", "POST"),
+        )
+            .andExpect(status().isOk)
+            .andExpect(header().string("Access-Control-Allow-Origin", PRODUCTION_ORIGIN))
+    }
+
+    @Test
+    fun `production origin may preflight a journey cancel`() {
+        mockMvc.perform(
+            options("/journeys/some-id")
+                .header("Origin", PRODUCTION_ORIGIN)
+                .header("Access-Control-Request-Method", "DELETE"),
+        )
+            .andExpect(status().isOk)
+            .andExpect(header().string("Access-Control-Allow-Origin", PRODUCTION_ORIGIN))
+    }
+
     companion object {
         private const val PRODUCTION_ORIGIN = "https://time-to-go.seheon.kr"
         private const val LOCAL_ORIGIN = "http://localhost:3000"
