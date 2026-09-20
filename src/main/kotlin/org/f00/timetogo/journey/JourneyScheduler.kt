@@ -28,25 +28,38 @@ class JourneyScheduler(
         before: Journey,
         now: LocalDateTime,
     ): Journey {
-        var after = monitor.tick(before, now)
+        val ticked = monitor.tick(before, now)
 
-        val selectedRouteId = after.selectedRouteId
-        if (selectedRouteId != null && selectedRouteId != before.selectedRouteId) {
-            pushSender.sendRouteChangeAlert(after, before.selectedRouteId, selectedRouteId)
+        val selectedRouteId = ticked.selectedRouteId
+        val previousRouteId = before.selectedRouteId
+        val routeChanged = selectedRouteId != null && selectedRouteId != previousRouteId
+        val bufferConsumed = ticked.lastLiveDelaySeconds > 0 && ticked.lastLiveDelaySeconds != before.lastLiveDelaySeconds
+        val departureDue =
+            !ticked.departureAlertSent && ticked.leaveBy != null &&
+                ChronoUnit.MINUTES.between(now, ticked.leaveBy) <= ticked.notificationLeadTimeMinutes
+
+        // Compute the complete final value up front, including departureAlertSent,
+        // so the CAS write below is the only place state changes.
+        val after = if (departureDue) ticked.copy(departureAlertSent = true) else ticked
+
+        // If this loses, someone (e.g. a concurrent DELETE) changed the journey since
+        // `before` was read: skip alerting entirely and let the next tick sort it out.
+        // This trades at-least-once alerts for at-most-once — sending a departure push
+        // for a journey the user just cancelled is worse than missing one tick.
+        if (!repository.saveIfUnchanged(before, after)) {
+            return after
         }
 
-        if (after.lastLiveDelaySeconds > 0 && after.lastLiveDelaySeconds != before.lastLiveDelaySeconds) {
+        if (routeChanged) {
+            pushSender.sendRouteChangeAlert(after, previousRouteId, selectedRouteId!!)
+        }
+        if (bufferConsumed) {
             pushSender.sendBufferConsumedAlert(after, after.lastLiveDelaySeconds)
         }
-
-        if (!after.departureAlertSent && after.leaveBy != null &&
-            ChronoUnit.MINUTES.between(now, after.leaveBy) <= after.notificationLeadTimeMinutes
-        ) {
+        if (departureDue) {
             pushSender.sendDepartureAlert(after)
-            after = after.copy(departureAlertSent = true)
         }
 
-        repository.save(after)
         return after
     }
 }

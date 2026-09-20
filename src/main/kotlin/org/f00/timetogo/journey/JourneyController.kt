@@ -64,7 +64,13 @@ class JourneyController(
         // client waiting up to 30s for the scheduler's first pass.
         val ticked = monitorService.tick(journey, LocalDateTime.now())
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(repository.save(ticked))
+        // The pre-check above is a quota fast-path only; two concurrent creates for the
+        // same device can both pass it. This is the actual atomic guarantee.
+        val stored =
+            repository.createForDevice(ticked)
+                ?: throw ConflictException("이미 진행 중인 여정이 있어요. 기존 여정을 취소한 뒤 다시 시도해 주세요.")
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(stored)
     }
 
     // ponytail: idempotent — an unknown id also returns 204. A 404 would need another

@@ -67,9 +67,13 @@ class JourneySchedulerTest {
     fun `sends a buffer-consumed alert the first time a live delay appears`() {
         val push = RecordingPushSender()
         val liveTransit = FixedDelayLiveTransitService(mapOf("BUS" to 180))
-        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), JourneyRepository(), push)
+        val repository = JourneyRepository()
+        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push)
         val arrival = LocalDateTime.of(2026, 6, 23, 9, 0, 0)
         val j = journey(listOf(CandidateRoute("only", listOf(Route("BUS", 600, emptyList())), 600)), arrival)
+        // tickOne's CAS write expects `before` to already be the stored value, matching
+        // the real path where it comes from repository.findActive().
+        repository.save(j)
 
         val afterFirst = scheduler.tickOne(j, arrival.minusMinutes(60))
         assertEquals(1, push.bufferAlerts.size)
@@ -84,7 +88,8 @@ class JourneySchedulerTest {
         val push = RecordingPushSender()
         // Delay the currently-fastest route so the other candidate becomes leaves-latest.
         val liveTransit = FixedDelayLiveTransitService(mapOf("SUBWAY" to 900))
-        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), JourneyRepository(), push)
+        val repository = JourneyRepository()
+        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push)
         val arrival = LocalDateTime.of(2026, 6, 23, 9, 0, 0)
         val j =
             journey(
@@ -94,6 +99,7 @@ class JourneySchedulerTest {
                 ),
                 arrival,
             )
+        repository.save(j)
 
         val after = scheduler.tickOne(j, arrival.minusMinutes(60))
 
@@ -106,7 +112,8 @@ class JourneySchedulerTest {
     fun `sends the departure alert exactly once when within the lead time`() {
         val push = RecordingPushSender()
         val liveTransit = FixedDelayLiveTransitService(emptyMap())
-        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), JourneyRepository(), push)
+        val repository = JourneyRepository()
+        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push)
         val arrival = LocalDateTime.of(2026, 6, 23, 9, 0, 0)
         val j =
             journey(
@@ -114,6 +121,7 @@ class JourneySchedulerTest {
                 arrival,
                 notificationLeadTimeMinutes = 10,
             )
+        repository.save(j)
         // 600s route + 5min buffer + 2min egress = 1020s -> leaveBy 08:43:00
         val leaveBy = LocalDateTime.of(2026, 6, 23, 8, 43, 0)
 
