@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -23,11 +24,12 @@ class JourneyController(
     private val navigatorService: NavigatorService,
     private val monitorService: JourneyMonitorService,
     private val repository: JourneyRepository,
+    private val clock: Clock,
 ) {
     @PostMapping
     fun createJourney(
         @RequestBody request: CreateJourneyRequest,
-    ): ResponseEntity<Journey> {
+    ): ResponseEntity<JourneyResponse> {
         // Before the ODsay call below: a rejected request must not spend quota.
         validate(request)
 
@@ -65,7 +67,7 @@ class JourneyController(
 
         // Tick once now so the response already carries leaveBy, instead of the
         // client waiting up to 30s for the scheduler's first pass.
-        val ticked = monitorService.tick(journey, LocalDateTime.now())
+        val ticked = monitorService.tick(journey, LocalDateTime.now(clock))
 
         // The pre-check above is a quota fast-path only; two concurrent creates for the
         // same device can both pass it. This is the actual atomic guarantee.
@@ -73,13 +75,13 @@ class JourneyController(
             repository.createForDevice(ticked)
                 ?: throw ConflictException("이미 진행 중인 여정이 있어요. 기존 여정을 취소한 뒤 다시 시도해 주세요.")
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(stored)
+        return ResponseEntity.status(HttpStatus.CREATED).body(JourneyResponse.from(stored))
     }
 
     // Explicit checks instead of @Valid: spring-boot-starter-validation is deliberately
     // not a dependency here. Order matches the brief: deadline, then device, then minutes.
     private fun validate(request: CreateJourneyRequest) {
-        if (!request.arrivalDeadline.isAfter(LocalDateTime.now())) {
+        if (!request.arrivalDeadline.isAfter(LocalDateTime.now(clock))) {
             throw CustomException("도착 시간이 이미 지났어요. 미래 시간으로 다시 설정해 주세요.")
         }
         if (request.deviceId.isBlank() || request.deviceToken.isBlank()) {

@@ -17,14 +17,19 @@ import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.Clock
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Drives the real [JourneyController], JSON (de)serialization, the global exception
@@ -35,6 +40,25 @@ import java.time.LocalDateTime
 @SpringBootTest
 @AutoConfigureMockMvc
 class JourneyWebLayerTest {
+    // ponytail: a plain constant Instant, shared by the bean below and by
+    // arrivalDeadline's initializer, sidesteps @Autowired field-injection ordering —
+    // Kotlin property initializers run during construction, before Spring populates
+    // @Autowired fields, so arrivalDeadline can't read an injected Clock directly.
+    companion object {
+        private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
+        private val FIXED_NOW: LocalDateTime = LocalDateTime.of(2026, 9, 21, 9, 0, 0)
+    }
+
+    @TestConfiguration
+    class FixedClockConfig {
+        // Named differently from the production `clock` bean (ClockConfig.clock) —
+        // Spring Boot disallows same-name bean overriding by default, so this needs
+        // its own name and relies on @Primary to win autowiring by type.
+        @Bean
+        @Primary
+        fun fixedClock(): Clock = Clock.fixed(FIXED_NOW.atZone(ZONE).toInstant(), ZONE)
+    }
+
     @Autowired
     lateinit var mockMvc: MockMvc
 
@@ -60,8 +84,8 @@ class JourneyWebLayerTest {
     private val destinationPlace = Place(127.1, 37.1, "e", "도착지", "서울 도착구")
     private val routes = listOf(Route("SUBWAY", 1800, listOf(Vehicle("2호선", "#00A84D", "#00A84D", "출발지", "도착지"))))
 
-    /** Must be in the real future: the controller ticks with the real clock. */
-    private val arrivalDeadline: LocalDateTime = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+    /** Derived from the fixed clock (FIXED_NOW), comfortably in its future. */
+    private val arrivalDeadline: LocalDateTime = FIXED_NOW.plusHours(2)
 
     private fun request(deviceId: String) =
         CreateJourneyRequest(
@@ -105,14 +129,16 @@ class JourneyWebLayerTest {
                 .andExpect(jsonPath("$.candidateRoutes[0].routes[0].vehicles[0].name").value("2호선"))
                 .andExpect(jsonPath("$.selectedRouteId").isNotEmpty)
                 .andExpect(jsonPath("$.leaveBy").isNotEmpty)
+                .andExpect(jsonPath("$.deviceToken").doesNotExist())
                 .andReturn()
                 .response.contentAsString
 
         // Assert the computed value as a typed LocalDateTime, not a JSON string: the
         // controller ticked once at creation, so leaveBy is already anchored.
-        // 1800s route + 5min buffer + 2min egress = 2220s
+        // arrivalDeadline (FIXED_NOW + 2h = 11:00) minus 1800s route + 5min buffer +
+        // 2min egress (2220s = 37min) = 10:23:00.
         val id = objectMapper.readTree(body).get("id").asText()
-        assertEquals(arrivalDeadline.minusSeconds(2220), repository.findById(id)?.leaveBy)
+        assertEquals(LocalDateTime.of(2026, 9, 21, 10, 23, 0), repository.findById(id)?.leaveBy)
     }
 
     @Test
@@ -177,7 +203,7 @@ class JourneyWebLayerTest {
 
     @Test
     fun `POST journeys rejects a past arrivalDeadline with 400`() {
-        val body = request("d-past-deadline").copy(arrivalDeadline = LocalDateTime.now().minusMinutes(1))
+        val body = request("d-past-deadline").copy(arrivalDeadline = FIXED_NOW.minusMinutes(1))
 
         mockMvc.perform(createRequest(body))
             .andExpect(status().isBadRequest)
@@ -204,7 +230,7 @@ class JourneyWebLayerTest {
 
     @Test
     fun `POST journeys does not spend an ODsay call when the request fails validation`() {
-        val body = request("d-quota-validation").copy(arrivalDeadline = LocalDateTime.now().minusMinutes(1))
+        val body = request("d-quota-validation").copy(arrivalDeadline = FIXED_NOW.minusMinutes(1))
 
         mockMvc.perform(createRequest(body)).andExpect(status().isBadRequest)
 
