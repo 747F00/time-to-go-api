@@ -6,6 +6,8 @@ import org.f00.timetogo.navigator.Transportation
 import org.f00.timetogo.place.PlaceConverter
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -63,5 +65,15 @@ class JourneyController(
         val ticked = monitorService.tick(journey, LocalDateTime.now())
 
         return ResponseEntity.status(HttpStatus.CREATED).body(repository.save(ticked))
+    }
+
+    // ponytail: idempotent — an unknown id also returns 204. A 404 would need another
+    // exception type and changes no realistic client behavior; add it if one needs it.
+    @DeleteMapping("/{id}")
+    fun cancelJourney(
+        @PathVariable id: String,
+    ): ResponseEntity<Void> {
+        repository.findById(id)?.let { repository.save(it.copy(monitoringState = MonitoringState.CANCELLED)) }
+        return ResponseEntity.noContent().build()
     }
 }

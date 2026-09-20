@@ -34,6 +34,14 @@ history) but was migrated off them.
     `departure_longitude`, `departure_latitude`, `departure_id`, `departure_name`,
     `departure_address`, `arrival_longitude`, `arrival_latitude`, `arrival_id`,
     `arrival_name`, `arrival_address`, `arrival_time`, and `transportation`.
+  - `POST /journeys` → `Journey` (201). JSON body: `departure`/`destination` (each
+    `{longitude, latitude, id, name, address}`), `arrivalDeadline`, `deviceId`,
+    `deviceToken`, `destinationBufferMinutes`, `firstFloorEgressMinutes`,
+    `notificationLeadTimeMinutes`, `arrivalNotificationThresholdMinutes`. One living
+    journey per `deviceId` — a second create while one is `ACTIVE` returns **409**
+    (checked before any ODsay call, to protect quota).
+  - `DELETE /journeys/{id}` → 204. Sets `MonitoringState.CANCELLED` (does not delete the
+    record) and frees the device to create a new journey. Idempotent for unknown ids.
 
 ### Required local config (gitignored)
 

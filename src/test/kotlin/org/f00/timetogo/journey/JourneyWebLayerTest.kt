@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -138,5 +139,33 @@ class JourneyWebLayerTest {
         mockMvc.perform(createRequest("d-unroutable"))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.message").value("대중교통 경로를 찾을 수 없어요."))
+    }
+
+    @Test
+    fun `DELETE journeys cancels the journey and frees the device`() {
+        givenRouteFound()
+
+        val created =
+            mockMvc.perform(createRequest("d-cancel"))
+                .andExpect(status().isCreated)
+                .andReturn()
+                .response.contentAsString
+        val id = objectMapper.readTree(created).get("id").asText()
+
+        mockMvc.perform(delete("/journeys/$id"))
+            .andExpect(status().isNoContent)
+
+        // Cancelled, not deleted — the record survives for later inspection.
+        assertEquals(MonitoringState.CANCELLED, repository.findById(id)?.monitoringState)
+
+        // The device is free to start a new journey.
+        mockMvc.perform(createRequest("d-cancel"))
+            .andExpect(status().isCreated)
+    }
+
+    @Test
+    fun `DELETE journeys is idempotent for an unknown id`() {
+        mockMvc.perform(delete("/journeys/does-not-exist"))
+            .andExpect(status().isNoContent)
     }
 }
