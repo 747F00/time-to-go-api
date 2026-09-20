@@ -11,6 +11,7 @@ import org.f00.timetogo.place.PlaceService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
+import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
@@ -79,6 +80,11 @@ class JourneyWebLayerTest {
         post("/journeys")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request(deviceId)))
+
+    private fun createRequest(body: CreateJourneyRequest) =
+        post("/journeys")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(body))
 
     private fun givenRouteFound() {
         given(odsayService.search(departurePlace, destinationPlace))
@@ -167,5 +173,42 @@ class JourneyWebLayerTest {
     fun `DELETE journeys is idempotent for an unknown id`() {
         mockMvc.perform(delete("/journeys/does-not-exist"))
             .andExpect(status().isNoContent)
+    }
+
+    @Test
+    fun `POST journeys rejects a past arrivalDeadline with 400`() {
+        val body = request("d-past-deadline").copy(arrivalDeadline = LocalDateTime.now().minusMinutes(1))
+
+        mockMvc.perform(createRequest(body))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("도착 시간이 이미 지났어요. 미래 시간으로 다시 설정해 주세요."))
+    }
+
+    @Test
+    fun `POST journeys rejects a blank deviceId with 400`() {
+        val body = request("").copy(deviceToken = "token-blank-device-id")
+
+        mockMvc.perform(createRequest(body))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("기기 정보가 올바르지 않아요."))
+    }
+
+    @Test
+    fun `POST journeys rejects a negative destinationBufferMinutes with 400`() {
+        val body = request("d-negative-buffer").copy(destinationBufferMinutes = -1000)
+
+        mockMvc.perform(createRequest(body))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("여유 시간은 0분 이상이어야 해요."))
+    }
+
+    @Test
+    fun `POST journeys does not spend an ODsay call when the request fails validation`() {
+        val body = request("d-quota-validation").copy(arrivalDeadline = LocalDateTime.now().minusMinutes(1))
+
+        mockMvc.perform(createRequest(body)).andExpect(status().isBadRequest)
+
+        // Validation must reject before the routing call (ODsay quota ~1,000/day).
+        verify(odsayService, never()).search(departurePlace, destinationPlace)
     }
 }
