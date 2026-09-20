@@ -1,0 +1,67 @@
+package org.f00.timetogo.journey
+
+import org.f00.timetogo.exception.ConflictException
+import org.f00.timetogo.navigator.NavigatorService
+import org.f00.timetogo.navigator.Transportation
+import org.f00.timetogo.place.PlaceConverter
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDateTime
+import java.util.UUID
+
+@RestController
+@RequestMapping("/journeys")
+class JourneyController(
+    private val placeConverter: PlaceConverter,
+    private val navigatorService: NavigatorService,
+    private val monitorService: JourneyMonitorService,
+    private val repository: JourneyRepository,
+) {
+    @PostMapping
+    fun createJourney(
+        @RequestBody request: CreateJourneyRequest,
+    ): ResponseEntity<Journey> {
+        // Before the ODsay call below: a rejected request must not spend quota.
+        if (repository.findActiveByDeviceId(request.deviceId) != null) {
+            throw ConflictException("이미 진행 중인 여정이 있어요. 기존 여정을 취소한 뒤 다시 시도해 주세요.")
+        }
+
+        val departure = placeConverter.toPlace(request.departure)
+        val destination = placeConverter.toPlace(request.destination)
+
+        val path =
+            navigatorService.getDeparturePath(
+                departure,
+                destination,
+                request.arrivalDeadline,
+                Transportation.PUBTRANS,
+            )
+        // ponytail: ODsay returns a single route today, so there is exactly one candidate.
+        val candidate = CandidateRoute(UUID.randomUUID().toString(), path.routes, path.duration)
+
+        val journey =
+            Journey(
+                id = UUID.randomUUID().toString(),
+                deviceId = request.deviceId,
+                deviceToken = request.deviceToken,
+                arrivalDeadline = request.arrivalDeadline,
+                destination = destination,
+                departureLocation = departure,
+                destinationBufferMinutes = request.destinationBufferMinutes,
+                firstFloorEgressMinutes = request.firstFloorEgressMinutes,
+                candidateRoutes = listOf(candidate),
+                notificationLeadTimeMinutes = request.notificationLeadTimeMinutes,
+                arrivalNotificationThresholdMinutes = request.arrivalNotificationThresholdMinutes,
+            )
+
+        // Tick once now so the response already carries leaveBy, instead of the
+        // client waiting up to 30s for the scheduler's first pass.
+        val ticked = monitorService.tick(journey, LocalDateTime.now())
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(repository.save(ticked))
+    }
+}
