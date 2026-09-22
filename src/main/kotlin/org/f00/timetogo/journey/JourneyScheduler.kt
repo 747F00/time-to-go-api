@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import java.time.Clock
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
@@ -16,10 +17,13 @@ class JourneyScheduler(
     private val monitor: JourneyMonitorService,
     private val repository: JourneyRepository,
     private val pushSender: PushNotificationSender,
+    private val clock: Clock,
 ) {
     @Scheduled(fixedRate = 30000)
     fun monitorJourneys() {
-        val now = LocalDateTime.now()
+        // Seoul-anchored (see config/ClockConfig), never the host zone: this is the clock
+        // that decides when departure alerts fire, and production runs in a UTC container.
+        val now = LocalDateTime.now(clock)
         repository.findActive().forEach { tickOne(it, now) }
     }
 

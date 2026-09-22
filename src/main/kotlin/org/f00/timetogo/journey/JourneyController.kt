@@ -63,6 +63,8 @@ class JourneyController(
                 candidateRoutes = listOf(candidate),
                 notificationLeadTimeMinutes = request.notificationLeadTimeMinutes,
                 arrivalNotificationThresholdMinutes = request.arrivalNotificationThresholdMinutes,
+                // Explicit rather than the data-class default, which is host-zone.
+                createdAt = LocalDateTime.now(clock),
             )
 
         // Tick once now so the response already carries leaveBy, instead of the

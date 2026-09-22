@@ -7,9 +7,18 @@ import org.f00.timetogo.place.Place
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class JourneySchedulerTest {
+    private val seoul: ZoneId = ZoneId.of("Asia/Seoul")
+
+    private fun clockAt(fixedNow: LocalDateTime): Clock = Clock.fixed(fixedNow.atZone(seoul).toInstant(), seoul)
+
+    // These tests call tickOne directly with an explicit `now`, so they never read the clock.
+    private val unusedClock: Clock = clockAt(LocalDateTime.of(2026, 6, 23, 8, 0, 0))
+
     private class RecordingPushSender : PushNotificationSender {
         val departureAlerts = mutableListOf<Journey>()
         val bufferAlerts = mutableListOf<Pair<Journey, Int>>()
@@ -68,7 +77,7 @@ class JourneySchedulerTest {
         val push = RecordingPushSender()
         val liveTransit = FixedDelayLiveTransitService(mapOf("BUS" to 180))
         val repository = JourneyRepository()
-        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push)
+        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push, unusedClock)
         val arrival = LocalDateTime.of(2026, 6, 23, 9, 0, 0)
         val j = journey(listOf(CandidateRoute("only", listOf(Route("BUS", 600, emptyList())), 600)), arrival)
         // tickOne's CAS write expects `before` to already be the stored value, matching
@@ -89,7 +98,7 @@ class JourneySchedulerTest {
         // Delay the currently-fastest route so the other candidate becomes leaves-latest.
         val liveTransit = FixedDelayLiveTransitService(mapOf("SUBWAY" to 900))
         val repository = JourneyRepository()
-        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push)
+        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push, unusedClock)
         val arrival = LocalDateTime.of(2026, 6, 23, 9, 0, 0)
         val j =
             journey(
@@ -113,7 +122,7 @@ class JourneySchedulerTest {
         val push = RecordingPushSender()
         val liveTransit = FixedDelayLiveTransitService(emptyMap())
         val repository = JourneyRepository()
-        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push)
+        val scheduler = JourneyScheduler(JourneyMonitorService(liveTransit), repository, push, unusedClock)
         val arrival = LocalDateTime.of(2026, 6, 23, 9, 0, 0)
         val j =
             journey(
@@ -131,5 +140,42 @@ class JourneySchedulerTest {
 
         scheduler.tickOne(after, leaveBy.minusMinutes(3))
         assertEquals(1, push.departureAlerts.size)
+    }
+
+    /**
+     * The scheduler decides when departure alerts fire, so its "now" must come from the
+     * Seoul-anchored clock rather than the host zone — the production container runs in UTC.
+     *
+     * The fixed instant is deliberately in the past relative to the real host clock: if
+     * monitorJourneys() read the host clock, this journey's leaveBy would long since have
+     * passed, so it would complete and fire a departure alert instead of sitting ACTIVE.
+     */
+    @Test
+    fun `monitorJourneys takes now from the injected clock, not the host timezone`() {
+        val push = RecordingPushSender()
+        val repository = JourneyRepository()
+        val fixedNow = LocalDateTime.of(2020, 1, 1, 9, 0, 0)
+        val scheduler =
+            JourneyScheduler(
+                JourneyMonitorService(FixedDelayLiveTransitService(emptyMap())),
+                repository,
+                push,
+                clockAt(fixedNow),
+            )
+        // 600s route + 5min buffer + 2min egress = 1020s -> leaveBy 09:43, i.e. 43 minutes
+        // out — comfortably beyond the 10-minute notification lead time.
+        val j =
+            journey(
+                listOf(CandidateRoute("only", listOf(Route("BUS", 600, emptyList())), 600)),
+                LocalDateTime.of(2020, 1, 1, 10, 0, 0),
+            )
+        repository.save(j)
+
+        scheduler.monitorJourneys()
+
+        val stored = repository.findById("j1")
+        assertEquals(MonitoringState.ACTIVE, stored?.monitoringState)
+        assertEquals(LocalDateTime.of(2020, 1, 1, 9, 43, 0), stored?.leaveBy)
+        assertTrue(push.departureAlerts.isEmpty())
     }
 }
