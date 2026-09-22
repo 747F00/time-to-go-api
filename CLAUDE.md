@@ -137,6 +137,14 @@ REST controllers → service layer calling Kakao + ODsay → typed JSON results.
   imports** (`no-wildcard-imports` disabled) — don't "fix" them.
 - Package root is `org.f00.timetogo` (the natural `org.747f00.time-to-go` is an invalid
   Java identifier — see `HELP.md`).
+- **Time is Seoul, never the host.** Every `LocalDateTime` crossing the API is zone-less
+  and written by a Korean client, and the journey scheduler compares those values against
+  "now" — so `config/ClockConfig` pins `Clock.system(Asia/Seoul)`. The production container
+  (`eclipse-temurin:*-alpine`, no `TZ` set) runs in **UTC**, so a host-derived clock would
+  judge deadlines and fire departure alerts 9 hours out. Inject `Clock` and use
+  `LocalDateTime.now(clock)`; never call `LocalDateTime.now()` bare in code that compares
+  against client-supplied times. `ClockConfigTest` forces a non-Seoul JVM default to catch
+  a regression here — the dev host is already KST, so a naive assertion would pass anyway.
 
 ## Branching & CI/CD
 
