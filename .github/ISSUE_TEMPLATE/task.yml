@@ -1,6 +1,7 @@
 name: Implementation task
 description: Define a change that fits in one pull request.
 type: Task
+projects: ["747F00/1"]
 body:
   - type: dropdown
     id: subtype

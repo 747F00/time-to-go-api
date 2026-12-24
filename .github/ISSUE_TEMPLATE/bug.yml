@@ -1,6 +1,7 @@
 name: Bug report
 description: Report an observed problem and the expected behavior.
 type: Bug
+projects: ["747F00/1"]
 body:
   - type: textarea
     id: observed

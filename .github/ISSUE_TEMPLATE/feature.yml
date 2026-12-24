@@ -1,6 +1,7 @@
 name: Feature request
 description: Propose a new capability and its requirements.
 type: Feature
+projects: ["747F00/1"]
 body:
   - type: textarea
     id: capability
