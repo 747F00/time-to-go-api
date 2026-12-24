@@ -1,0 +1,17 @@
+name: Feature request
+description: Propose a new capability and its requirements.
+type: Feature
+body:
+  - type: textarea
+    id: capability
+    attributes:
+      label: Capability
+      description: What should users be able to do, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+    validations:
+      required: true

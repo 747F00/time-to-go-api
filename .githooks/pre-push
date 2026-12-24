@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+types='feat|fix|refactor|docs|test|ci|build|chore|style'
+
+while read -r local_ref local_oid remote_ref remote_oid; do
+    [ "$local_ref" = '(delete)' ] && continue
+    case "$remote_ref" in
+        refs/heads/main|refs/heads/develop) continue ;;
+        refs/heads/*) branch=${remote_ref#refs/heads/} ;;
+        *) continue ;;
+    esac
+
+    if ! printf '%s\n' "$branch" | LC_ALL=C grep -Eq "^(feature|$types)/[1-9][0-9]*/[a-z0-9]+(-[a-z0-9]+)*$"; then
+        printf 'Rejected branch %s. Use <type>/<issue-number>/<kebab-case-title>.\n' "$branch" >&2
+        exit 1
+    fi
+
+    case "$remote_oid" in
+        *[!0]*)
+            if ! git cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
+                printf 'Cannot check %s: fetch the destination branch from %s and retry.\n' "$branch" "$1" >&2
+                exit 1
+            fi
+            commits=$(git rev-list --no-merges "$local_oid" "^$remote_oid" --not "--remotes=$1")
+            ;;
+        *) commits=$(git rev-list --no-merges "$local_oid" --not "--remotes=$1") ;;
+    esac
+    for commit in $commits; do
+        subject=$(git show -s --format=%s "$commit")
+        if ! printf '%s\n' "$subject" | LC_ALL=C grep -Eq "^($types)(\\([^)]+\\))?!?: [^[:space:]].*$"; then
+            printf 'Rejected commit %s: %s\nUse <type>(optional-scope): <subject>.\n' "$commit" "$subject" >&2
+            exit 1
+        fi
+    done
+done

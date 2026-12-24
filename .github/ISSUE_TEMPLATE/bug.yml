@@ -1,0 +1,16 @@
+name: Bug report
+description: Report an observed problem and the expected behavior.
+type: Bug
+body:
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior and reproduction steps
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
