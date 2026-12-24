@@ -29,6 +29,9 @@ doc/api/
 # Build files
 .gradle/
 
+# Local git worktree checkouts
+.worktrees/
+
 # IntelliJ related
 .idea/
 

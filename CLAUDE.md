@@ -34,6 +34,16 @@ history) but was migrated off them.
     `departure_longitude`, `departure_latitude`, `departure_id`, `departure_name`,
     `departure_address`, `arrival_longitude`, `arrival_latitude`, `arrival_id`,
     `arrival_name`, `arrival_address`, `arrival_time`, and `transportation`.
+  - `POST /journeys` → `JourneyResponse` (201). JSON body: `departure`/`destination`
+    (each `{longitude, latitude, id, name, address}`), `arrivalDeadline`, `deviceId`,
+    `deviceToken`, `destinationBufferMinutes`, `firstFloorEgressMinutes`,
+    `notificationLeadTimeMinutes`, `arrivalNotificationThresholdMinutes`. One living
+    journey per `deviceId` — a second create while one is `ACTIVE` returns **409**
+    (checked before any ODsay call, to protect quota). The response deliberately omits
+    `deviceToken` (a credential), `lastPolledAt` and `departureAlertSent` (internal
+    scheduler bookkeeping) — see `journey/JourneyResponse.kt`.
+  - `DELETE /journeys/{id}` → 204. Sets `MonitoringState.CANCELLED` (does not delete the
+    record) and frees the device to create a new journey. Idempotent for unknown ids.
 
 ### Required local config (gitignored)
 
@@ -54,6 +64,25 @@ For local runs, keys live in the gitignored `.env`; the committed template uses
 
 Note: `DataSourceAutoConfiguration` is excluded in `application.yml` — JPA is on the
 classpath but no datasource is configured; do not assume a persistence layer exists.
+
+### Local dev container
+
+For anyone developing against this API without running Gradle directly
+(e.g. `time-to-go-web`'s dev environment), `docker-compose.dev.yml` runs
+the API in a container fully isolated from production:
+
+```bash
+# one-time: ensure src/main/resources/application.yml exists
+# (cp application.yml.example src/main/resources/application.yml if not)
+
+docker compose -f docker-compose.dev.yml up --build
+```
+
+API is then live at `http://localhost:8081` — a different port from
+production's 8080 on this same host. Rebuild (`--build`) whenever backend
+source changes; this container has no hot reload, it's a stable target
+for other apps to develop against, not an API iteration tool (use
+`./gradlew bootRun` for that).
 
 ## Architecture
 
@@ -108,6 +137,14 @@ REST controllers → service layer calling Kakao + ODsay → typed JSON results.
   imports** (`no-wildcard-imports` disabled) — don't "fix" them.
 - Package root is `org.f00.timetogo` (the natural `org.747f00.time-to-go` is an invalid
   Java identifier — see `HELP.md`).
+- **Time is Seoul, never the host.** Every `LocalDateTime` crossing the API is zone-less
+  and written by a Korean client, and the journey scheduler compares those values against
+  "now" — so `config/ClockConfig` pins `Clock.system(Asia/Seoul)`. The production container
+  (`eclipse-temurin:*-alpine`, no `TZ` set) runs in **UTC**, so a host-derived clock would
+  judge deadlines and fire departure alerts 9 hours out. Inject `Clock` and use
+  `LocalDateTime.now(clock)`; never call `LocalDateTime.now()` bare in code that compares
+  against client-supplied times. `ClockConfigTest` forces a non-Seoul JVM default to catch
+  a regression here — the dev host is already KST, so a naive assertion would pass anyway.
 
 ## Branching & CI/CD
 
