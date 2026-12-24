@@ -1,0 +1,32 @@
+name: Implementation task
+description: Define a change that fits in one pull request.
+type: Task
+projects: ["747F00/1"]
+body:
+  - type: dropdown
+    id: subtype
+    attributes:
+      label: Subtype
+      options:
+        - feat
+        - fix
+        - refactor
+        - docs
+        - test
+        - ci
+        - build
+        - chore
+        - style
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and acceptance criteria
+    validations:
+      required: true
+  - type: input
+    id: parent
+    attributes:
+      label: Parent Feature or Bug issue
+      description: Leave blank for standalone work. Link child Tasks as GitHub sub-issues.
