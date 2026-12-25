@@ -37,9 +37,8 @@ history) but was migrated off them.
 
 ### Required local config (gitignored)
 
-`application.yml` is **not** committed — both `src/main/resources/*.yml` and the repo-root
-`/application.yml` are gitignored. CI/CD inject the file from the `APPLICATION` secret, so
-the repo ships **no** config; you must supply your own. Spring loads a root `./application.yml`
+Provide `application.yml` locally and on the production server. Git ignores both
+`src/main/resources/*.yml` and the repo-root `/application.yml`. Spring loads a root `./application.yml`
 (if present) at higher precedence than the classpath copy. Required keys (see
 `config/*Properties.kt`, bound via `lateinit` — startup fails if missing):
 - `app.kakao.apikey` — Kakao REST API key (sent as the `Authorization: KakaoAK …` header)
@@ -111,11 +110,10 @@ REST controllers → service layer calling Kakao + ODsay → typed JSON results.
 
 ## Branching & CI/CD
 
-- Default branch is `main`; active development branch is `develop`. PRs target `develop`.
-- **CI** (`.github/workflows/test.yml`): runs `./gradlew test` on PRs into `develop`,
-  injecting `application.yml` from the `APPLICATION` secret. That secret must carry the
-  current schema (`app.kakao.apikey`, `app.odsay.apikey`, `spring.cors.allowed-origins`) —
-  it is the only source of config, since no `application.yml` is committed.
-- **CD** (`.github/workflows/deployment.yml`): on PR *merge*, builds a Docker image, pushes
-  to Docker Hub, then SSHes to the host to redeploy. The container runs the
-  `*-SNAPSHOT.jar` on port 8080.
+- PRs currently target `develop`. CI tests PRs into `develop` and `main` using the committed test configuration.
+- The deployment workflow builds the Docker image on PRs. Pushes to `main` publish to
+  `ghcr.io/747f00/time-to-go-server` and deploy the resulting digest to the
+  `time-to-go-server` Compose service over Tailscale.
+- Repository variables provide `DEPLOY_REMOTE_PATH`, `SSH_HOST`, `SSH_USER`,
+  `TAILSCALE_CLIENT_ID`, and `TAILSCALE_AUDIENCE`. Repository secrets provide
+  `SSH_KEY` and `SSH_KNOWN_HOSTS`. Keep the Kakao and ODsay API keys in the server's runtime configuration.
