@@ -1,45 +1,19 @@
-name: Build and deploy API
+name: Build API image
 
 on:
   pull_request:
     branches: [develop, main]
-  push:
-    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-    outputs:
-      image: ${{ steps.build.outputs.image }}
     steps:
       - uses: actions/checkout@v7
-      - uses: seheon99/build-and-deploy/build@v2.0.0-rc.1
-        id: build
+        with:
+          persist-credentials: false
+      - uses: seheon99/build-and-deploy/build@224116f5698b03c8f2359427efe66d041ff8206b
         with:
           image: ghcr.io/747f00/time-to-go-server
-          push: ${{ github.event_name == 'push' }}
-
-  deploy:
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-    concurrency:
-      group: deploy-time-to-go-server
-      queue: max
-    steps:
-      - uses: seheon99/build-and-deploy/deploy@v2.0.0-rc.1
-        with:
-          image: ${{ needs.build.outputs.image }}
-          service: time-to-go-server
-          remote-path: ${{ vars.DEPLOY_REMOTE_PATH }}
-          ssh-host: ${{ vars.SSH_HOST }}
-          ssh-user: ${{ vars.SSH_USER }}
-          ssh-key: ${{ secrets.SSH_KEY }}
-          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
-          tailscale-client-id: ${{ vars.TAILSCALE_CLIENT_ID }}
-          tailscale-audience: ${{ vars.TAILSCALE_AUDIENCE }}
+          push: "false"
