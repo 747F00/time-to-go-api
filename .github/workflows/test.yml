@@ -2,7 +2,7 @@ name: Continuous Integration
 
 on:
   pull_request:
-    branches: [ "develop" ]
+    branches: [develop, main]
   workflow_dispatch:
     inputs:
       logLevel:
@@ -54,20 +54,11 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      # 4. Spring Config
-      - name: Set up Spring Config
-        run: |
-          pwd
-          mkdir ./src/main/resources && cd ./src/main/resources
-          touch ./application.yml
-          echo "${{ secrets.APPLICATION }}" > ./application.yml
-        shell: bash
-
-      # 5. 권한 설정
+      # 4. 권한 설정
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      # 6. Gradle test
+      # 5. Gradle test
       - name: Build with Gradle
         run: ./gradlew test
 

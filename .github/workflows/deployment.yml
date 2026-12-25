@@ -1,72 +1,62 @@
-name: Continuous Deployment
-run-name: Build and Deploy ${{ github.ref_name }} by ${{ github.actor }}
+name: Build and deploy API
 
 on:
   pull_request:
-    types:
-      - closed
-  workflow_dispatch:
-    inputs:
-      logLevel:
-        description: 'Log level'
-        required: true
-        default: 'warning'
-        type: choice
-        options:
-          - info
-          - warning
-          - debug
-      tags:
-        description: 'Test scenario tags'
-        required: false
-        type: boolean
-      environment:
-        description: 'Environment to run tests against'
-        type: environment
-        required: false
+    branches: [develop, main]
+  push:
+    branches: [main]
 
 jobs:
-  build-and-push:
-    if: github.event.pull_request.merged == true
+  build:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v7
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
+          persist-credentials: false
+      - uses: seheon99/build-and-deploy/build@v2.0.1
         with:
-          push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}:${{ github.sha }}, ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}:latest
+          image: ghcr.io/747f00/time-to-go-server
+          push: "false"
 
-  ssh-connection:
-    needs: build-and-push
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.build.outputs.image }}
     steps:
-      - name: Setup SSH Key
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ${{ vars.SSH_PRIVATE_KEY_FILE }}
-          chmod 600 ${{ vars.SSH_PRIVATE_KEY_FILE }}
-          ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: seheon99/build-and-deploy/build@v2.0.1
+        id: build
+        with:
+          image: ghcr.io/747f00/time-to-go-server
+          push: "true"
 
-      - name: Create Config file and Transfer
-        run: |
-          echo '${{ secrets.APPLICATION }}' > ./application.yml
-          scp -i ${{ vars.SSH_PRIVATE_KEY_FILE }} ./application.yml ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/docker/time-to-go-server/application.yml
-
-      - name: Execute SSH Commmand
-        run: |
-          ssh -o BatchMode=yes -i ${{ vars.SSH_PRIVATE_KEY_FILE }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} '${{ secrets.SSH_COMMAND }}'
+  deploy:
+    if: github.event_name == 'push'
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    concurrency:
+      group: deploy-time-to-go-server
+      queue: max
+    steps:
+      - uses: seheon99/build-and-deploy/deploy@v2.0.1
+        with:
+          image: ${{ needs.publish.outputs.image }}
+          service: time-to-go-server
+          remote-path: ${{ vars.DEPLOY_REMOTE_PATH }}
+          ssh-host: ${{ vars.SSH_HOST }}
+          ssh-user: ${{ vars.SSH_USER }}
+          ssh-key: ${{ secrets.SSH_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          tailscale-client-id: ${{ vars.TAILSCALE_CLIENT_ID }}
+          tailscale-audience: ${{ vars.TAILSCALE_AUDIENCE }}
