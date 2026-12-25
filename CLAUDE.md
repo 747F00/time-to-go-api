@@ -111,5 +111,9 @@ REST controllers → service layer calling Kakao + ODsay → typed JSON results.
 ## Branching & CI/CD
 
 - PRs currently target `develop`. CI tests PRs into `develop` and `main` using the committed test configuration.
-- The image workflow builds the Docker image on PRs into `develop` and `main` with publishing disabled.
-  Keep the Kakao and ODsay API keys in the server's runtime configuration.
+- The deployment workflow builds the Docker image on PRs. Pushes to `main` publish to
+  `ghcr.io/747f00/time-to-go-server` and deploy the resulting digest to the
+  `time-to-go-server` Compose service over Tailscale.
+- Repository variables provide `DEPLOY_REMOTE_PATH`, `SSH_HOST`, `SSH_USER`,
+  `TAILSCALE_CLIENT_ID`, and `TAILSCALE_AUDIENCE`. Repository secrets provide
+  `SSH_KEY` and `SSH_KNOWN_HOSTS`. Keep the Kakao and ODsay API keys in the server's runtime configuration.
